@@ -1,0 +1,2 @@
+recursive-include geolab/static *
+include README.md LICENSE pyproject.toml

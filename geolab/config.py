@@ -1,0 +1,69 @@
+"""Configuración multiplataforma para desarrollo y binarios (Windows Portable/Setup, macOS, Linux)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+APP_NAME = "GeoLab"
+APP_SUBTITLE = "Laboratorio de Suelos & Pavimentos · USCS/AASHTO · Proctor/CBR · Corte · Consolidación"
+
+
+def _is_writable_dir(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def _resolve_root() -> Path:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS)
+    return Path(__file__).resolve().parent.parent
+
+
+def _resolve_writable_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        is_mac_bundle = sys.platform == "darwin" and exe_dir.parts[-2:] == ("Contents", "MacOS")
+        is_installed = (
+            (exe_dir / "unins000.exe").exists()
+            or (exe_dir / ".installed").exists()
+            or (is_mac_bundle and str(exe_dir).startswith("/Applications"))
+        )
+        candidates: list[Path] = []
+        if not is_installed and not is_mac_bundle:
+            candidates.append(exe_dir / "data")
+        if sys.platform == "darwin":
+            candidates.append(Path.home() / "Library" / "Application Support" / "Benchline" / "GeoLab")
+        elif sys.platform.startswith("linux"):
+            xdg = os.environ.get("XDG_DATA_HOME")
+            candidates.append((Path(xdg) if xdg else Path.home() / ".local" / "share") / "benchline-geolab")
+        else:
+            local = os.environ.get("LOCALAPPDATA")
+            if local:
+                candidates.append(Path(local) / "Benchline" / "GeoLab")
+        candidates.append(Path.home() / ".benchline_geolab")
+        candidates.append(Path(tempfile.gettempdir()) / "benchline_geolab")
+        for cand in candidates:
+            if _is_writable_dir(cand):
+                return cand
+    base = Path(__file__).resolve().parent.parent / "data"
+    if _is_writable_dir(base):
+        return base
+    fallback = Path(tempfile.gettempdir()) / "benchline_geolab"
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback
+
+
+BUNDLE_ROOT = _resolve_root()
+PKG_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BUNDLE_ROOT / "geolab" / "static" if (BUNDLE_ROOT / "geolab" / "static").exists() else PKG_DIR / "static"
+DATA_DIR = _resolve_writable_dir()
+DEFAULT_DB_PATH = DATA_DIR / "geolab.db"

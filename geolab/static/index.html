@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GeoLab v1.0.0 — Laboratorio de Suelos, Rocas y Pavimentos (INVIAS / ASTM)</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="menubar">
+      <div class="menu-items">
+        <div class="menu-group">
+          <button type="button" class="menu-btn">Archivo</button>
+          <div class="menu-dropdown">
+            <button type="button" data-preset="bogota_clay">Muestra Ref: Arcilla Sabana Bogotá (CH)</button>
+            <button type="button" data-preset="invias_subbase">Muestra Ref: Subbase Granular INVIAS (GW-GM)</button>
+            <button type="button" data-preset="residual_silt">Muestra Ref: Limo Residual Andino (ML)</button>
+            <div class="menu-sep"></div>
+            <button type="button" id="mSave">Guardar y Recalcular</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button type="button" class="menu-btn">Exportar</button>
+          <div class="menu-dropdown">
+            <button type="button" onclick="window.GeoLabApp.download('pdf')">Informe de Laboratorio .PDF (240 DPI)</button>
+            <button type="button" onclick="window.GeoLabApp.download('xlsx')">Libro Excel Formulado (5 hojas .XLSX)</button>
+            <button type="button" onclick="window.GeoLabApp.download('slope-material')">Puente Material hacia Slope (.JSON)</button>
+            <button type="button" onclick="window.GeoLabApp.download('geolab')">Respaldo Completo .GEOLAB</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button type="button" class="menu-btn">Ayuda</button>
+          <div class="menu-dropdown">
+            <button type="button" onclick="window.GeoLabHelp.open('norms')">F1 · Normativa INV E / ASTM</button>
+            <button type="button" onclick="window.GeoLabHelp.open('interop')">Puente GeoLab → Slope &amp; Pavimentos</button>
+          </div>
+        </div>
+      </div>
+      <span class="mono" style="color:var(--text-muted);">Benchline GeoLab v1.0.0 · INV E-123/125/141/148/151/154 · ASTM</span>
+    </nav>
+
+    <header class="toolbar">
+      <div class="brand-row">
+        <img src="/static/assets/geolab_mark.svg" alt="GeoLab" />
+        <span class="brand-title">GeoLab</span>
+        <span class="ver-pill">v1.0.0</span>
+        <select id="selSample" class="proj-select"></select>
+        <select id="selPreset" class="preset-select">
+          <option value="">+ Muestra Ref.…</option>
+          <option value="bogota_clay">Arcilla Bogotá (CH)</option>
+          <option value="invias_subbase">Subbase INVIAS (GW-GM)</option>
+          <option value="residual_silt">Limo Residual (ML)</option>
+        </select>
+      </div>
+      <div class="tb-actions">
+        <button type="button" class="btn btn-primary" id="btnCalcAll">▶ Calcular Ensayos</button>
+        <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.download('pdf')">Informe PDF 240 DPI</button>
+        <button type="button" class="btn" onclick="window.GeoLabApp.download('xlsx')">Excel .XLSX</button>
+        <button type="button" class="btn" onclick="window.GeoLabApp.download('slope-material')">Enviar a Slope</button>
+        <button type="button" class="btn btn-xs" id="btnTheme">Tema</button>
+      </div>
+    </header>
+
+    <div class="tabstrip">
+      <button type="button" class="tab-btn active" data-tab="t1">1. Granulometría, Atterberg &amp; USCS/AASHTO</button>
+      <button type="button" class="tab-btn" data-tab="t2">2. Proctor &amp; CBR (Pavimentos)</button>
+      <button type="button" class="tab-btn" data-tab="t3">3. Corte Directo &amp; Triaxial (Mohr-Coulomb)</button>
+      <button type="button" class="tab-btn" data-tab="t4">4. Consolidación 1D (Casagrande Cc / OCR)</button>
+      <button type="button" class="tab-btn" data-tab="t5">5. Informe PDF, Excel &amp; Puente Slope</button>
+    </div>
+
+    <main class="workspace">
+      <!-- KPI GLOBAL BAR -->
+      <div class="kpi-strip" style="grid-template-columns:repeat(6, minmax(0, 1fr));">
+        <div class="kpi-box"><div class="kpi-lbl">USCS (ASTM D2487)</div><div class="kpi-val" id="kUscs">-</div></div>
+        <div class="kpi-box"><div class="kpi-lbl">AASHTO M 145</div><div class="kpi-val" id="kAashto">-</div></div>
+        <div class="kpi-box"><div class="kpi-lbl">LL / LP / IP (%)</div><div class="kpi-val" id="kAtt" style="font-size:13.5px;">-</div></div>
+        <div class="kpi-box"><div class="kpi-lbl">Proctor / CBR 95%</div><div class="kpi-val" id="kCbr" style="font-size:13.5px;">-</div></div>
+        <div class="kpi-box"><div class="kpi-lbl">Mohr-Coulomb (c', φ')</div><div class="kpi-val" id="kShear" style="font-size:13.5px;">-</div></div>
+        <div class="kpi-box"><div class="kpi-lbl">Consolidación Cc / OCR</div><div class="kpi-val" id="kCons" style="font-size:13.5px;">-</div></div>
+      </div>
+
+      <!-- TAB 1: GRANULOMETRIA + ATTERBERG -->
+      <section class="tab-pane active" id="t1">
+        <div class="split-left">
+          <div>
+            <div class="card">
+              <div class="card-head"><span>Identificación de Muestra</span><button type="button" class="btn btn-xs btn-primary" id="btnRecalcT1">Recalcular</button></div>
+              <div class="form-grid">
+                <div class="field" style="grid-column:1 / -1;"><label>Nombre de Muestra</label><input id="inName" /></div>
+                <div class="field"><label>Proyecto</label><input id="inProj" /></div>
+                <div class="field"><label>Sondeo / Prof. (m)</label><input id="inBh" /></div>
+                <div class="field"><label>Humedad Natural wn (%)</label><input type="number" step="0.1" id="inWn" /></div>
+                <div class="field"><label>Gravedad Específica Gs</label><input type="number" step="0.01" id="inGs" /></div>
+              </div>
+              <div id="clSummaryNote" class="note-box"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Granulometría (INV E-123)</span><button type="button" class="btn btn-xs" id="btnAddSieve">+ Tamiz</button></div>
+              <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Tamiz</th><th>mm</th><th>% Pasa</th><th></th></tr></thead><tbody id="tblSieves"></tbody></table></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Límite Líquido (Golpes N vs w%) y Límite Plástico</span></div>
+              <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Golpes N</th><th>Humedad w (%)</th></tr></thead><tbody id="tblLl"></tbody></table></div>
+              <div class="field" style="margin-top:6px;"><label>Lecturas Límite Plástico LP (%, separadas por coma)</label><input id="inPlList" class="mono" /></div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-content:start;">
+            <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Curva Granulométrica Semilogarítmica (mm vs % Pasa)</span><span class="mono" id="lblDvals" style="font-size:11px;color:var(--text-muted);"></span></div><div id="chGrad" class="chart-box"></div></div>
+            <div class="card"><div class="card-head"><span>Carta de Plasticidad de Casagrande (Línea A &amp; U)</span></div><div id="chCasagrande" class="chart-box"></div></div>
+            <div class="card"><div class="card-head"><span>Curva de Fluidez Límite Líquido (N = 25 golpes)</span></div><div id="chFlow" class="chart-box"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PROCTOR & CBR -->
+      <section class="tab-pane" id="t2">
+        <div class="split-left">
+          <div>
+            <div class="card">
+              <div class="card-head"><span>Compactación Proctor (INV E-141 / E-142)</span><button type="button" class="btn btn-xs" id="btnAddProctor">+ Punto</button></div>
+              <div class="tbl-scroll"><table class="tbl"><thead><tr><th>w (%)</th><th>γd (kN/m³)</th><th></th></tr></thead><tbody id="tblProctor"></tbody></table></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Especímenes CBR (INV E-148)</span></div>
+              <table class="tbl"><thead><tr><th>Golpes</th><th>γd</th><th>σ 0.1" (MPa)</th><th>σ 0.2" (MPa)</th><th>CBR %</th></tr></thead><tbody id="tblCbr"></tbody></table>
+              <div id="cbrNote" class="note-box"></div>
+            </div>
+          </div>
+          <div class="grid-2" style="align-content:start;">
+            <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Curva de Compactación Proctor y Cero Vacíos de Aire (Sr = 100%)</span></div><div id="chProctor" class="chart-box" style="height:280px;"></div></div>
+            <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Curva CBR vs Densidad Seca (Interpolación al 95 % y 98 %)</span></div><div id="chCbr" class="chart-box" style="height:230px;"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DIRECT SHEAR & TRIAXIAL -->
+      <section class="tab-pane" id="t3">
+        <div class="split-left">
+          <div>
+            <div class="card">
+              <div class="card-head"><span>Corte Directo (ASTM D3080 / INV E-154)</span><button type="button" class="btn btn-xs" id="btnAddDs">+ Carga</button></div>
+              <table class="tbl"><thead><tr><th>σ'n (kPa)</th><th>τ pico (kPa)</th><th></th></tr></thead><tbody id="tblDs"></tbody></table>
+              <div id="dsNote" class="note-box"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Ensayo Triaxial CU / CD (ASTM D4767)</span></div>
+              <table class="tbl"><thead><tr><th>σ3 (kPa)</th><th>Δσ falla (kPa)</th><th>u falla (kPa)</th></tr></thead><tbody id="tblTx"></tbody></table>
+              <div id="txNote" class="note-box"></div>
+            </div>
+          </div>
+          <div class="grid-2" style="align-content:start;">
+            <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Envolvente de Falla Mohr-Coulomb — Corte Directo</span></div><div id="chDs" class="chart-box" style="height:260px;"></div></div>
+            <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Círculos de Mohr Efectivos — Ensayo Triaxial</span></div><div id="svgMohr" style="border:1px solid var(--border);background:var(--surface-alt);border-radius:2px;"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CONSOLIDATION 1D -->
+      <section class="tab-pane" id="t4">
+        <div class="split-left">
+          <div class="card">
+            <div class="card-head"><span>Consolidación Unidimensional (INV E-151)</span></div>
+            <div class="form-grid" style="margin-bottom:8px;">
+              <div class="field"><label>σ'v0 In-situ (kPa)</label><input type="number" step="5" id="inSigV0" /></div>
+              <div class="field"><label>t50 ref (min)</label><input type="number" step="0.5" id="inT50" /></div>
+            </div>
+            <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Escalón σ'v (kPa)</th><th>Vacíos e</th></tr></thead><tbody id="tblCons"></tbody></table></div>
+            <div id="consNote" class="note-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Curva de Compresibilidad e vs log(σ'v) — Método de Casagrande</span></div>
+            <div id="chCons" class="chart-box" style="height:360px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: EXPORTS -->
+      <section class="tab-pane" id="t5">
+        <div class="export-grid">
+          <div class="exp-card">
+            <div><span class="exp-tag">PDF · 240 DPI</span><h4>Informe Integral de Laboratorio</h4><p>Memoria técnica PDF con las 4 gráficas científicas a 240 DPI (granulometría, Proctor/ZAV, Mohr-Coulomb y consolidación) y tabla normativa INV E / ASTM.</p></div>
+            <button type="button" class="btn btn-primary" onclick="window.GeoLabApp.download('pdf')">Descargar .PDF</button>
+          </div>
+          <div class="exp-card">
+            <div><span class="exp-tag">XLSX · 5 HOJAS FORMULADAS</span><h4>Libro Excel con Fórmulas Vivas</h4><p>Resumen normativo, tamices, compactación Proctor/CBR, regresión lineal Mohr-Coulomb (<code>SLOPE/INTERCEPT</code>) y consolidación 1D.</p></div>
+            <button type="button" class="btn" onclick="window.GeoLabApp.download('xlsx')">Descargar .XLSX</button>
+          </div>
+          <div class="exp-card">
+            <div><span class="exp-tag">INTEROPERABILIDAD · SLOPE</span><h4>Puente Directo hacia Benchline Slope</h4><p>Exporta parámetros caracterizados (<code>c'</code>, <code>φ'</code>, <code>γ_nat</code>, <code>USCS</code>, <code>CBR</code>, <code>Mr</code>) listos para modelar estabilidad de taludes y pavimentos.</p></div>
+            <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.download('slope-material')">Exportar Material Slope (.JSON)</button>
+          </div>
+          <div class="exp-card">
+            <div><span class="exp-tag">GEOLAB · JSON ABIERTO</span><h4>Respaldo Completo de Muestra</h4><p>Archivo estructurado <code>.geolab</code> con todos los ensayos crudos y resultados calculados para auditoría reproducible.</p></div>
+            <button type="button" class="btn" onclick="window.GeoLabApp.download('geolab')">Guardar .GEOLAB</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <span id="sbLeft">GeoLab v1.0.0 · Laboratorio de Suelos y Pavimentos listo</span>
+      <span id="sbRight" class="mono">INV E / ASTM · Offline</span>
+    </footer>
+  </div>
+
+  <div class="modal-bg" id="helpModal">
+    <div class="modal-box">
+      <div class="modal-top"><span>Manual Técnico F1 — Benchline GeoLab v1.0.0</span><button type="button" class="btn btn-xs" onclick="window.GeoLabHelp.close()">Cerrar</button></div>
+      <div class="help-body" id="helpBody"></div>
+    </div>
+  </div>
+  <div class="toast" id="toastBox"></div>
+
+  <script src="/static/vendor/echarts.min.js"></script>
+  <script src="/static/js/help.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

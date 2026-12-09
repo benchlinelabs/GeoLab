@@ -1,0 +1,16 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+dist/
+build/
+*.egg-info/
+*.spec
+data/geolab.db
+data/geolab.db-*
+data/mpl_cache/
+*.log
+.DS_Store
+Thumbs.db
