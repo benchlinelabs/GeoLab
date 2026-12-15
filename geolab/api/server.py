@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from geolab import __version__
 from geolab.config import STATIC_DIR
-from geolab.db.database import GeoLabDatabase, SAMPLE_PRESETS
+from geolab.db.database import GeoLabDatabase, SAMPLE_PRESETS, bogota_clay_sample, invias_subbase_sample
 from geolab.engine.classification import classify_uscs_aashto, solve_atterberg
 from geolab.engine.compaction import solve_cbr, solve_proctor
 from geolab.engine.consolidation import solve_consolidation
@@ -61,6 +61,23 @@ def create_app(db_path: Any = None) -> FastAPI:
     @app.get("/api/health")
     def health():
         return {"status": "ok", "app": "GeoLab", "version": __version__, "samples_count": db.count_samples()}
+
+    @app.get("/api/benchmarks/verify")
+    def verify_benchmarks():
+        c_res = analyze_sample_full(bogota_clay_sample())
+        s_res = analyze_sample_full(invias_subbase_sample())
+        cl = c_res["classification"]
+        ds = c_res["direct_shear"]
+        pr = c_res["proctor"]
+        con = c_res["consolidation"]
+        rows = [
+            {"id": "USCS-AASHTO-CH", "case": "ASTM D2487 / AASHTO M 145 (Arcilla Bogotá)", "ref": "CH / A-7-6 (41)", "calc": f"{cl['uscs']} / {cl['aashto']}", "pass": cl["uscs"] == "CH" and cl["aashto"] == "A-7-6 (41)"},
+            {"id": "INV-E148-Subbase", "case": "AASHTO M 145 & CBR Subbase INVIAS", "ref": "A-1-a / CBR ≥ 25%", "calc": f"{s_res['classification']['aashto_group']} / CBR {s_res['cbr']['cbr_95_pct']}%", "pass": s_res["classification"]["aashto_group"] == "A-1-a" and s_res["cbr"]["cbr_95_pct"] >= 25.0},
+            {"id": "INV-E141-ZAV", "case": "Proctor γd máx < ZAV (Sr = 100%)", "ref": "< γ_ZAV", "calc": f"{pr['gamma_d_max_kn_m3']} kN/m³ (w={pr['w_opt_pct']}%)", "pass": pr["gamma_d_max_kn_m3"] < (2.66 * 9.81) / (1.0 + 2.66 * pr["w_opt_pct"] / 100.0)},
+            {"id": "INV-E154-MC", "case": "Mohr-Coulomb Corte Directo (OLS R² > 0.99)", "ref": "c'=19.8 kPa, φ'=18.5°", "calc": f"c'={ds['c_kpa']} kPa, φ'={ds['phi_deg']}° (R²={ds['r2']})", "pass": abs(ds["c_kpa"] - 19.75) < 0.2 and abs(ds["phi_deg"] - 18.46) < 0.2 and ds["r2"] > 0.99},
+            {"id": "INV-E151-Cons", "case": "Consolidación 1D Casagrande (Cc, σ'p, OCR)", "ref": "OCR > 1.2 (OC)", "calc": f"Cc={con['cc']} · σ'p={con['sigma_p_kpa']} kPa · OCR={con['ocr']}", "pass": con["cc"] > 0.4 and con["ocr"] > 1.2},
+        ]
+        return {"benchmarks": rows, "all_passed": all(r["pass"] for r in rows)}
 
     @app.get("/api/samples")
     def list_samples():

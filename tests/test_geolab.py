@@ -65,6 +65,8 @@ def test_api_endpoints_pdf_xlsx_and_slope_bridge(tmp_path: Path) -> None:
     mat_r = client.get(f"/api/samples/{sid}/export/slope-material")
     assert mat_r.status_code == 200 and mat_r.json()["model"] == "mohr_coulomb"
     assert client.get(f"/api/samples/{sid}/export/geolab").status_code == 200
+    qa = client.get("/api/benchmarks/verify")
+    assert qa.status_code == 200 and qa.json()["all_passed"] is True, f"GeoLab QA failed: {qa.json()}"
 
 
 def test_windowless_and_cross_platform_paths(monkeypatch, tmp_path: Path) -> None:

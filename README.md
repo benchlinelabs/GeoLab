@@ -1,4 +1,4 @@
-# Benchline GeoLab v1.0.0
+# Benchline GeoLab v1.1.0
 
 Software de escritorio de código abierto para **Laboratorio de Suelos, Rocas y Pavimentos** alineado con normas **INVIAS (INV E)** y **ASTM**, con conexión directa hacia **Benchline Slope** y diseño de pavimentos.
 
@@ -8,10 +8,10 @@ Software de escritorio de código abierto para **Laboratorio de Suelos, Rocas y 
 
 | Plataforma | Formato | Uso recomendado |
 | --- | --- | --- |
-| **Windows (Instalador)** | `GeoLab-Setup-1.0.0.exe` | Instalación clásica en `%LOCALAPPDATA%\Programs\GeoLab` |
-| **Windows Portable** | `GeoLab-1.0.0-Windows-Portable.zip` | Ejecución directa desde USB o carpeta local (`./data/geolab.db`) |
-| **macOS** | `GeoLab-1.0.0-macOS.dmg` / `GeoLab-1.0.0-macOS.zip` | Aplicación nativa macOS (`~/Library/Application Support/Benchline/GeoLab`) |
-| **Linux** | `GeoLab-1.0.0-Linux-x64.tar.gz` | Binario portátil Linux (`~/.local/share/benchline-geolab`) |
+| **Windows (Instalador)** | `GeoLab-Setup-1.1.0.exe` | Instalación clásica en `%LOCALAPPDATA%\Programs\GeoLab` |
+| **Windows Portable** | `GeoLab-1.1.0-Windows-Portable.zip` | Ejecución directa desde USB o carpeta local (`./data/geolab.db`) |
+| **macOS** | `GeoLab-1.1.0-macOS.dmg` / `GeoLab-1.1.0-macOS.zip` | Aplicación nativa macOS (`~/Library/Application Support/Benchline/GeoLab`) |
+| **Linux** | `GeoLab-1.1.0-Linux-x64.tar.gz` | Binario portátil Linux (`~/.local/share/benchline-geolab`) |
 | **Paquete Python (`pip`)** | `geolab-studio` | `pip install git+https://github.com/benchlinelabs/GeoLab.git` y comando `geolab-app` |
 
 ---

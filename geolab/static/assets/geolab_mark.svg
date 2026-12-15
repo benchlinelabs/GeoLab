@@ -1,9 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect x="2" y="2" width="60" height="60" rx="8" fill="#162231" stroke="#2d4560" stroke-width="2"/>
-  <path d="M 24 12 L 40 12 L 40 24 L 51 47 C 52 50 50 53 47 53 L 17 53 C 14 53 12 50 13 47 L 24 24 Z" fill="#1e3a5f" stroke="#e2e8f0" stroke-width="2"/>
-  <path d="M 19 39 L 45 39 L 49 47 C 50 49 48 51 46 51 L 18 51 C 16 51 14 49 15 47 Z" fill="#0f766e"/>
-  <line x1="21" y1="32" x2="43" y2="32" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="3 2"/>
-  <circle cx="27" cy="45" r="2.2" fill="#f59e0b"/>
-  <circle cx="36" cy="43" r="1.8" fill="#e2e8f0"/>
-  <circle cx="32" cy="48" r="1.6" fill="#38bdf8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="GeoLab">
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- Millimeter laboratory grid -->
+  <line x1="12" y1="37" x2="54" y2="37" stroke="#E2E8F0" stroke-width="1"/>
+  <line x1="12" y1="25" x2="54" y2="25" stroke="#E2E8F0" stroke-width="1"/>
+  <line x1="25" y1="14" x2="25" y2="49" stroke="#E2E8F0" stroke-width="1"/>
+  <line x1="38" y1="14" x2="38" y2="49" stroke="#E2E8F0" stroke-width="1"/>
+  <!-- Effective stress axes -->
+  <path d="M12 13 V49 H55" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Mathematically tangent Mohr semicircles (phi=23.2 deg, R1=10.63@25, R2=15.75@38) -->
+  <path d="M14.4 49 A 10.63 10.63 0 0 1 35.6 49" stroke="#0F766E" stroke-width="2.1"/>
+  <path d="M22.2 49 A 15.75 15.75 0 0 1 53.8 49" stroke="#005F9E" stroke-width="2.4"/>
+  <!-- Exact Mohr-Coulomb tangent envelope & tangency points -->
+  <line x1="12" y1="43" x2="54" y2="25" stroke="#DC2626" stroke-width="2.3" stroke-linecap="round"/>
+  <circle cx="20.8" cy="39.2" r="2.1" fill="#0F766E" stroke="#FFFFFF" stroke-width="0.9"/>
+  <circle cx="31.8" cy="34.5" r="2.6" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
 </svg>

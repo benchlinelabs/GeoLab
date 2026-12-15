@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GeoLab v1.0.0 — Laboratorio de Suelos, Rocas y Pavimentos (INVIAS / ASTM)</title>
+  <title>GeoLab v1.1.0 — Laboratorio de Suelos, Rocas y Pavimentos (INVIAS / ASTM)</title>
+  <link rel="icon" type="image/x-icon" href="/static/assets/geolab_app.ico" />
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
 <body>
@@ -21,6 +22,22 @@
           </div>
         </div>
         <div class="menu-group">
+          <button type="button" class="menu-btn">Ensayos</button>
+          <div class="menu-dropdown">
+            <button type="button" onclick="document.querySelector('[data-tab=t1]').click()">1. Granulometría y Atterberg (USCS / AASHTO)</button>
+            <button type="button" onclick="document.querySelector('[data-tab=t2]').click()">2. Compactación Proctor, ZAV y CBR / M<sub>r</sub></button>
+            <button type="button" onclick="document.querySelector('[data-tab=t3]').click()">3. Corte Directo y Triaxial (Mohr-Coulomb)</button>
+            <button type="button" onclick="document.querySelector('[data-tab=t4]').click()">4. Consolidación 1D (Casagrande C<sub>c</sub> / OCR)</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button type="button" class="menu-btn">Ver</button>
+          <div class="menu-dropdown">
+            <button type="button" onclick="document.getElementById('btnTheme').click()">Alternar Tema Claro / Oscuro</button>
+            <button type="button" onclick="document.getElementById('btnCalcAll').click()">Recalcular Todos los Ensayos</button>
+          </div>
+        </div>
+        <div class="menu-group">
           <button type="button" class="menu-btn">Exportar</button>
           <div class="menu-dropdown">
             <button type="button" onclick="window.GeoLabApp.download('pdf')">Informe de Laboratorio .PDF (240 DPI)</button>
@@ -33,18 +50,19 @@
           <button type="button" class="menu-btn">Ayuda</button>
           <div class="menu-dropdown">
             <button type="button" onclick="window.GeoLabHelp.open('norms')">F1 · Normativa INV E / ASTM</button>
+            <button type="button" onclick="window.GeoLabHelp.open('qa')">Benchmarks &amp; Verificación Numérica (QA)</button>
             <button type="button" onclick="window.GeoLabHelp.open('interop')">Puente GeoLab → Slope &amp; Pavimentos</button>
           </div>
         </div>
       </div>
-      <span class="mono" style="color:var(--text-muted);">Benchline GeoLab v1.0.0 · INV E-123/125/141/148/151/154 · ASTM</span>
+      <span class="mono" style="color:var(--text-muted);">Benchline GeoLab v1.1.0 · INV E-123/125/141/148/151/154 · ASTM</span>
     </nav>
 
     <header class="toolbar">
       <div class="brand-row">
         <img src="/static/assets/geolab_mark.svg" alt="GeoLab" />
         <span class="brand-title">GeoLab</span>
-        <span class="ver-pill">v1.0.0</span>
+        <span class="ver-pill">v1.1.0</span>
         <select id="selSample" class="proj-select"></select>
         <select id="selPreset" class="preset-select">
           <option value="">+ Muestra Ref.…</option>

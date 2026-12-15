@@ -9,6 +9,10 @@ window.GeoLabHelp = (() => {
         <li><strong>Resistencia al Corte y Consolidación (INV E-151/153/154 · ASTM D3080/D4767/D2435):</strong> envolvente Mohr-Coulomb (c', φ'), círculos de Mohr triaxiales, C<sub>c</sub>, C<sub>r</sub>, σ'<sub>p</sub> (Casagrande), OCR y C<sub>v</sub>.</li>
       </ul>
     `,
+    qa: `
+      <h4>Verificación Numérica Reproducible (INVIAS / ASTM Benchmarks)</h4>
+      <div id="geoLabQaBox" style="margin:8px 0;font-size:12px;">Ejecutando verificación en vivo contra casos patrón…</div>
+    `,
     interop: `
       <h4>Puente de Datos con Benchline Slope y Pavimentos</h4>
       <p>Exporta directamente los parámetros efectivos (<code>c'</code>, <code>φ'</code>, <code>γ_nat</code>, <code>USCS</code>) con el botón <strong>Enviar a Slope</strong> para alimentar modelos 2D de estabilidad de taludes sin retranscribir resultados de laboratorio.</p>
@@ -17,6 +21,18 @@ window.GeoLabHelp = (() => {
   function open(key = "norms") {
     document.getElementById("helpBody").innerHTML = CONTENT[key] || CONTENT.norms;
     document.getElementById("helpModal").style.display = "flex";
+    if (key === "qa") {
+      fetch("/api/benchmarks/verify")
+        .then((r) => r.json())
+        .then((d) => {
+          const box = document.getElementById("geoLabQaBox");
+          if (!box || !d.benchmarks) return;
+          box.innerHTML = `<table class="tbl"><thead><tr><th>Benchmark</th><th>Referencia</th><th>Calculado</th><th>Estado</th></tr></thead><tbody>${d.benchmarks
+            .map((b) => `<tr><td>${b.case}</td><td class="mono">${b.ref}</td><td class="mono">${b.calc}</td><td class="mono" style="color:${b.pass ? "#15803d" : "#b91c1c"};font-weight:700;">${b.pass ? "PASS" : "CHECK"}</td></tr>`)
+            .join("")}</tbody></table>`;
+        })
+        .catch(() => {});
+    }
   }
   function close() {
     document.getElementById("helpModal").style.display = "none";
