@@ -18,12 +18,13 @@ window.GeoLabHelp = (() => {
 
   const CONTENT = {
     norms: `
-      <h4>Normativa Geotécnica e INVIAS Cubierta</h4>
+      <h4>Normativa Geotécnica INVIAS 2022 y ASTM Vigente</h4>
       <ul>
-        <li><strong>Granulometría (INV E-123 / ASTM D422):</strong> interpolación semilogarítmica de D<sub>10</sub>, D<sub>30</sub>, D<sub>60</sub>, C<sub>u</sub> y C<sub>c</sub>.</li>
-        <li><strong>Atterberg y Clasificación (INV E-125/126 · ASTM D2487 · AASHTO M 145):</strong> ajuste de curva de fluidez LL (N=25), Carta de Casagrande (Línea A/U), símbolo USCS y grupo AASHTO con Índice de Grupo (IG).</li>
-        <li><strong>Proctor y CBR (INV E-141/142/148):</strong> ajuste polinómico de w<sub>opt</sub> y γ<sub>d,max</sub>, curva ZAV (S<sub>r</sub>=100%), CBR al 95%/98% y Módulo Resiliente M<sub>r</sub>.</li>
-        <li><strong>Resistencia al Corte y Consolidación (INV E-151/153/154 · ASTM D3080/D4767/D2435):</strong> envolvente Mohr-Coulomb (c', φ'), círculos de Mohr triaxiales, C<sub>c</sub>, C<sub>r</sub>, σ'<sub>p</sub> (Casagrande), OCR, C<sub>v</sub> y cálculo 1D Terzaghi ΔH / t<sub>90</sub>.</li>
+        <li><strong>Humedad, Granulometría y Lavado #200 (INV E-122/123/214-22 · ASTM D2216-19 / D6913-17):</strong> interpolación semilogarítmica de D<sub>10</sub>, D<sub>30</sub>, D<sub>60</sub>, C<sub>u</sub> y C<sub>c</sub>.</li>
+        <li><strong>Atterberg y Clasificación (INV E-125/126-22 · ASTM D4318-17e1 · ASTM D2487-17e1 · AASHTO M 145):</strong> ajuste de curva de fluidez LL (N=25), Carta de Casagrande (Línea A/U), símbolo USCS y grupo AASHTO con Índice de Grupo (IG).</li>
+        <li><strong>Proctor y CBR (INV E-141/142/148-22 · ASTM D698/D1557/D1883-21):</strong> ajuste polinómico de w<sub>opt</sub> y γ<sub>d,max</sub>, curva ZAV (S<sub>r</sub>=100%), CBR al 95%/98% y Módulo Resiliente M<sub>r</sub>.</li>
+        <li><strong>Resistencia al Corte y Consolidación (INV E-151/152/153/154-22 · ASTM D3080/D4767/D2435-20):</strong> envolvente Mohr-Coulomb (c', φ'), círculos de Mohr triaxiales, C<sub>c</sub>, C<sub>r</sub>, σ'<sub>p</sub> (Casagrande), OCR, C<sub>v</sub> y cálculo 1D Terzaghi ΔH / t<sub>90</sub>.</li>
+        <li><strong>Formatos de Informe y Órdenes de Ensayo:</strong> plantillas seleccionables ISO/IEC 17025, SGI Consultoría INVIAS y Ejecutivo Benchline con logos, 4 firmas, registro fotográfico e importación directa de órdenes <code>.georder.json</code> desde Logs.</li>
       </ul>
     `,
     sim_att: `

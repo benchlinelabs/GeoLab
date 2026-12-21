@@ -1,5 +1,16 @@
 window.GeoLabApp = (() => {
-  const state = { sid: null, sample: null, res: null, charts: {} };
+  const SAMPLE_TYPES = ["SS", "SH", "B", "L", "BL", "N"];
+  const state = {
+    sid: null,
+    sample: null,
+    res: null,
+    charts: {},
+    reportCfg: {},
+    orderCatalog: {},
+    orders: [],
+    activeOrdId: null,
+    ordItemsDraft: [],
+  };
   const el = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
@@ -28,18 +39,24 @@ window.GeoLabApp = (() => {
     t.textContent = msg;
     t.style.display = "block";
     clearTimeout(t._tid);
-    t._tid = setTimeout(() => (t.style.display = "none"), 3000);
+    t._tid = setTimeout(() => (t.style.display = "none"), 3200);
   }
 
   async function api(url, opts) {
     const r = await fetch(url, opts);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { const j = await r.json(); msg = j.detail || msg; } catch {}
+      throw new Error(msg);
+    }
     return r.json();
   }
 
   function switchTab(id) {
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
     document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === id));
+    if (id === "t5") { fillLabConfigForm(); renderSamplePhotos(); }
+    if (id === "t6") renderLabOrderPanel();
     setTimeout(() => Object.values(state.charts).forEach((c) => c && c.resize()), 30);
   }
 
@@ -49,12 +66,262 @@ window.GeoLabApp = (() => {
     return state.charts[key];
   }
 
+  // ---- CONFIGURACIÓN DE INFORME, LOGOS, FIRMAS Y FOTOS (v1.2.0) ----
+
+  function _showPreview(domId, b64, emptyTxt) {
+    const box = el(domId);
+    if (!box) return;
+    if (b64) {
+      box.innerHTML = `<img src="${b64}" alt="Vista previa" />`;
+      box.classList.remove("upload-placeholder");
+    } else {
+      box.textContent = emptyTxt;
+      box.classList.add("upload-placeholder");
+    }
+  }
+
+  function fillLabConfigForm() {
+    const c = state.reportCfg || {};
+    const activeTpl = c.template_style || "iso_17025";
+    document.querySelectorAll("#labTplCards .tpl-card").forEach((card) => {
+      card.classList.toggle("active", card.dataset.tpl === activeTpl);
+    });
+    const set = (id, v) => { if (el(id)) el(id).value = v ?? ""; };
+    set("lcLabName", c.lab_name);
+    set("lcLabAccred", c.lab_accreditation);
+    set("lcLabAddr", c.lab_address);
+    set("lcReportNo", c.report_number);
+    set("lcFormatCode", c.format_code);
+    set("lcFormatRev", c.format_rev);
+    set("lcClient", c.client_name);
+    set("lcReqBy", c.requested_by);
+    set("lcContract", c.contract_code);
+    set("lcDateRec", c.date_received);
+    set("lcDateEnd", c.date_end);
+    set("lcDateIss", c.date_issued);
+    set("lcTemp", c.ambient_temp_c);
+    set("lcRh", c.ambient_rh_pct);
+    if (el("lcCoverChk")) el("lcCoverChk").checked = c.include_cover_letter !== false;
+    set("lcEqBal", c.equipment_balance);
+    set("lcEqOven", c.equipment_oven);
+    set("lcEqPress", c.equipment_press);
+    set("lcOpName", c.operator_name);
+    set("lcTechRev", c.tech_reviewer_name);
+    set("lcDirector", c.director_name);
+    set("lcObs", c.observations);
+
+    _showPreview("prevLabLogo", c.logo_lab_b64, "Sin logo cargado");
+    _showPreview("prevCliLogo", c.logo_client_b64, "Opcional");
+    _showPreview("prevSigOp", c.sig_operator_b64, "Opcional");
+    _showPreview("prevSigRev", c.sig_reviewer_b64, "Opcional");
+    _showPreview("prevSigDir", c.sig_director_b64, "Opcional");
+  }
+
+  function collectLabConfigForm() {
+    const active = document.querySelector("#labTplCards .tpl-card.active");
+    return {
+      ...state.reportCfg,
+      template_style: active ? active.dataset.tpl : "iso_17025",
+      include_cover_letter: el("lcCoverChk") ? el("lcCoverChk").checked : true,
+      lab_name: el("lcLabName")?.value || "",
+      lab_accreditation: el("lcLabAccred")?.value || "",
+      lab_address: el("lcLabAddr")?.value || "",
+      report_number: el("lcReportNo")?.value || "",
+      format_code: el("lcFormatCode")?.value || "",
+      format_rev: el("lcFormatRev")?.value || "",
+      client_name: el("lcClient")?.value || "",
+      requested_by: el("lcReqBy")?.value || "",
+      contract_code: el("lcContract")?.value || "",
+      date_received: el("lcDateRec")?.value || "",
+      date_end: el("lcDateEnd")?.value || "",
+      date_issued: el("lcDateIss")?.value || "",
+      ambient_temp_c: el("lcTemp")?.value || "",
+      ambient_rh_pct: el("lcRh")?.value || "",
+      equipment_balance: el("lcEqBal")?.value || "",
+      equipment_oven: el("lcEqOven")?.value || "",
+      equipment_press: el("lcEqPress")?.value || "",
+      operator_name: el("lcOpName")?.value || "",
+      tech_reviewer_name: el("lcTechRev")?.value || "",
+      director_name: el("lcDirector")?.value || "",
+      observations: el("lcObs")?.value || "",
+    };
+  }
+
+  async function saveLabConfig(silent = false) {
+    const cfg = collectLabConfigForm();
+    const res = await api("/api/report-config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cfg),
+    });
+    state.reportCfg = res.report_config;
+    fillLabConfigForm();
+    if (!silent) toast("Formato de informe, logos y firmas guardados.");
+  }
+
+  function renderSamplePhotos() {
+    const grid = el("samplePhotosGrid");
+    if (!grid || !state.sample) return;
+    const photos = state.sample.photos || [];
+    grid.innerHTML = photos.length
+      ? photos.map((p, idx) => `
+          <div class="photo-tile">
+            <img src="${p.data_uri}" alt="${esc(p.title)}" />
+            <strong style="font-size:11px;">${esc(p.category || "Muestra")}</strong>
+            <input type="text" data-ph-title="${idx}" value="${esc(p.title || "")}" placeholder="Título" style="font-size:11px;" />
+            <input type="text" data-ph-cap="${idx}" value="${esc(p.caption || "")}" placeholder="Descripción" style="font-size:10.5px;" />
+            <button type="button" class="btn btn-xs" data-del-ph="${idx}">Quitar foto</button>
+          </div>`).join("")
+      : `<div style="font-size:11.5px;color:var(--text-muted);">Sin fotografías adjuntas en esta muestra.</div>`;
+
+    grid.querySelectorAll("[data-ph-title]").forEach((inp) => {
+      inp.onchange = () => { state.sample.photos[Number(inp.dataset.phTitle)].title = inp.value; };
+    });
+    grid.querySelectorAll("[data-ph-cap]").forEach((inp) => {
+      inp.onchange = () => { state.sample.photos[Number(inp.dataset.phCap)].caption = inp.value; };
+    });
+    grid.querySelectorAll("[data-del-ph]").forEach((btn) => {
+      btn.onclick = async () => {
+        state.sample.photos.splice(Number(btn.dataset.delPh), 1);
+        renderSamplePhotos();
+        await runAnalyze();
+      };
+    });
+  }
+
+  // ---- ÓRDENES DE ENSAYO EN GEOLAB ----
+
+  function renderLabOrderPanel() {
+    const sel = el("glOrdSel");
+    if (!sel) return;
+    sel.innerHTML = state.orders.length
+      ? state.orders.map((o) => `<option value="${o.id}">${esc(o.order_number)} (${esc(o.order_type || "suelos")})</option>`).join("")
+      : `<option value="">Sin órdenes registradas</option>`;
+    const ord = state.orders.find((o) => o.id === state.activeOrdId) || state.orders[0] || null;
+    if (ord) {
+      state.activeOrdId = ord.id;
+      sel.value = String(ord.id);
+      el("glOrdNum").value = ord.order_number || "OE-LAB-001";
+      el("glOrdType").value = ord.order_type || "suelos";
+      el("glOrdDate").value = ord.order_date || new Date().toISOString().slice(0, 10);
+      el("glOrdProj").value = ord.project_name || "";
+      el("glOrdCli").value = ord.client || "";
+      el("glOrdReq").value = ord.requester || "";
+      el("glOrdLab").value = ord.lab_name || state.reportCfg.lab_name || "";
+      el("glOrdAsig").value = ord.assigned_to || "";
+      el("glOrdDeliv").value = ord.date_delivery || "";
+      el("glOrdNotes").value = ord.notes || "";
+      state.ordItemsDraft = (ord.items || []).map((it) => ({ ...it, tests: { ...(it.tests || {}) } }));
+    } else {
+      state.activeOrdId = null;
+      el("glOrdNum").value = "OE-LAB-2026-001";
+      el("glOrdDate").value = new Date().toISOString().slice(0, 10);
+      el("glOrdLab").value = state.reportCfg.lab_name || "";
+      state.ordItemsDraft = [];
+    }
+    renderLabOrderTable();
+  }
+
+  function renderLabOrderTable() {
+    const otype = el("glOrdType")?.value || "suelos";
+    const cols = state.orderCatalog[otype] || state.orderCatalog.suelos || [];
+    const tbl = el("glOrdTbl");
+    if (!tbl) return;
+    tbl.querySelector("thead").innerHTML = `<tr>
+      <th>Sondeo</th><th>Muestra</th><th>Tipo</th><th>De (m)</th><th>A (m)</th><th>SUCS</th>
+      ${cols.map((c) => `<th title="${esc(c.name)} (${esc(c.std)})">${esc(c.short)}<br><span style="font-weight:400;font-size:9px;">${esc(c.std)}</span></th>`).join("")}
+      <th></th>
+    </tr>`;
+    const tbody = tbl.querySelector("tbody");
+    tbody.innerHTML = state.ordItemsDraft.map((it, idx) => {
+      const tpOpts = SAMPLE_TYPES.map((t) => `<option value="${t}" ${it.sample_type === t ? "selected" : ""}>${t}</option>`).join("");
+      return `<tr data-r="${idx}">
+        <td><input class="go-bh" value="${esc(it.borehole || "")}" style="width:66px;" /></td>
+        <td><input class="go-smp" value="${esc(it.sample_code || "")}" style="width:60px;" /></td>
+        <td><select class="go-tp" style="width:52px;">${tpOpts}</select></td>
+        <td><input type="number" step="0.05" class="go-z0" value="${it.depth_from_m ?? 0}" style="width:54px;" /></td>
+        <td><input type="number" step="0.05" class="go-z1" value="${it.depth_to_m ?? 1}" style="width:54px;" /></td>
+        <td><input class="go-uscs" value="${esc(it.uscs || "")}" style="width:48px;" /></td>
+        ${cols.map((c) => `<td><input type="checkbox" class="go-chk" data-k="${c.key}" ${it.tests?.[c.key] ? "checked" : ""} /></td>`).join("")}
+        <td><button type="button" class="btn-del go-del">×</button></td>
+      </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll("tr").forEach((tr) => {
+      const i = Number(tr.dataset.r);
+      tr.querySelector(".go-bh").onchange = (e) => { state.ordItemsDraft[i].borehole = e.target.value; };
+      tr.querySelector(".go-smp").onchange = (e) => { state.ordItemsDraft[i].sample_code = e.target.value; };
+      tr.querySelector(".go-tp").onchange = (e) => { state.ordItemsDraft[i].sample_type = e.target.value; };
+      tr.querySelector(".go-z0").onchange = (e) => { state.ordItemsDraft[i].depth_from_m = Number(e.target.value || 0); };
+      tr.querySelector(".go-z1").onchange = (e) => { state.ordItemsDraft[i].depth_to_m = Number(e.target.value || 0); };
+      tr.querySelector(".go-uscs").onchange = (e) => { state.ordItemsDraft[i].uscs = e.target.value; };
+      tr.querySelectorAll(".go-chk").forEach((chk) => {
+        chk.onchange = () => {
+          state.ordItemsDraft[i].tests = state.ordItemsDraft[i].tests || {};
+          state.ordItemsDraft[i].tests[chk.dataset.k] = chk.checked;
+          updateLabOrderTotals();
+        };
+      });
+      tr.querySelector(".go-del").onclick = () => { state.ordItemsDraft.splice(i, 1); renderLabOrderTable(); };
+    });
+    updateLabOrderTotals();
+  }
+
+  function updateLabOrderTotals() {
+    const otype = el("glOrdType")?.value || "suelos";
+    const cols = state.orderCatalog[otype] || state.orderCatalog.suelos || [];
+    const tfoot = el("glOrdTbl")?.querySelector("tfoot");
+    if (!tfoot) return;
+    let grand = 0;
+    const sums = cols.map((c) => {
+      const cnt = state.ordItemsDraft.reduce((a, it) => a + (it.tests?.[c.key] ? 1 : 0), 0);
+      grand += cnt;
+      return cnt;
+    });
+    tfoot.innerHTML = `<tr class="order-tot"><td colspan="6" style="text-align:right!important;">TOTAL (${grand}):</td>${sums.map((n) => `<td>${n}</td>`).join("")}<td></td></tr>`;
+    if (el("glOrdCount")) el("glOrdCount").textContent = `${state.ordItemsDraft.length} muestras · ${grand} ensayos`;
+  }
+
+  async function saveLabOrder(silent = false) {
+    const payload = {
+      id: state.activeOrdId,
+      order_number: el("glOrdNum").value || "OE-LAB-001",
+      order_type: el("glOrdType").value || "suelos",
+      order_date: el("glOrdDate").value || "",
+      project_name: el("glOrdProj").value || "",
+      client: el("glOrdCli").value || "",
+      requester: el("glOrdReq").value || "",
+      lab_name: el("glOrdLab").value || "",
+      assigned_to: el("glOrdAsig").value || "",
+      date_delivery: el("glOrdDeliv").value || "",
+      notes: el("glOrdNotes").value || "",
+      items: state.ordItemsDraft,
+    };
+    const r = await api("/api/lab-orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    state.orders = r.orders || [];
+    state.activeOrdId = r.id;
+    renderLabOrderPanel();
+    if (!silent) toast(`Orden ${payload.order_number} guardada.`);
+    return r.id;
+  }
+
+  // ---- MUESTRAS Y RESULTADOS ----
+
   function fillTables() {
     const s = state.sample;
     if (!s) return;
     el("inName").value = s.name || "";
     el("inProj").value = s.project_name || "";
-    el("inBh").value = `${s.borehole || ""} / ${s.depth_m ?? 0}`;
+    if (el("inLabCode")) el("inLabCode").value = s.lab_sample_code || "";
+    el("inBh").value = s.borehole || "";
+    if (el("inRefSpt")) el("inRefSpt").value = s.ref_spt || "";
+    if (el("inDepth")) el("inDepth").value = s.depth_m ?? 0;
+    if (el("inAbsc")) el("inAbsc").value = s.abscissa || "";
+    if (el("inMatDesc")) el("inMatDesc").value = s.material_desc || "";
     el("inWn").value = s.wn_pct ?? 20;
     el("inGs").value = s.gs ?? 2.67;
     el("inPlList").value = (s.pl_values || []).join(", ");
@@ -64,27 +331,24 @@ window.GeoLabApp = (() => {
     el("tblSieves").innerHTML = (s.sieves || [])
       .map((sv, i) => `<tr><td><input data-sv="${i}" data-k="label" value="${esc(sv.label)}" /></td><td><input type="number" step="0.001" data-sv="${i}" data-k="mm" value="${sv.mm}" /></td><td><input type="number" step="0.1" data-sv="${i}" data-k="pct_pass" value="${sv.pct_pass}" /></td><td><button type="button" class="btn-del" data-del-sv="${i}">×</button></td></tr>`)
       .join("");
-
     el("tblLl").innerHTML = (s.ll_points || [])
       .map((p, i) => `<tr><td><input type="number" data-ll="${i}" data-k="blows" value="${p.blows}" /></td><td><input type="number" step="0.1" data-ll="${i}" data-k="w_pct" value="${p.w_pct}" /></td></tr>`)
       .join("");
-
     el("tblProctor").innerHTML = (s.proctor_points || [])
       .map((p, i) => `<tr><td><input type="number" step="0.1" data-pr="${i}" data-k="w_pct" value="${p.w_pct}" /></td><td><input type="number" step="0.05" data-pr="${i}" data-k="gamma_d_kn_m3" value="${p.gamma_d_kn_m3}" /></td><td><button type="button" class="btn-del" data-del-pr="${i}">×</button></td></tr>`)
       .join("");
-
     el("tblDs").innerHTML = (s.direct_shear || [])
       .map((p, i) => `<tr><td><input type="number" step="5" data-ds="${i}" data-k="sigma_n_kpa" value="${p.sigma_n_kpa}" /></td><td><input type="number" step="0.5" data-ds="${i}" data-k="tau_peak_kpa" value="${p.tau_peak_kpa}" /></td><td><button type="button" class="btn-del" data-del-ds="${i}">×</button></td></tr>`)
       .join("");
-
     el("tblTx").innerHTML = (s.triaxial_stages || [])
       .map((p, i) => `<tr><td><input type="number" data-tx="${i}" data-k="sigma3_kpa" value="${p.sigma3_kpa}" /></td><td><input type="number" data-tx="${i}" data-k="deviator_kpa" value="${p.deviator_kpa}" /></td><td><input type="number" data-tx="${i}" data-k="u_failure_kpa" value="${p.u_failure_kpa}" /></td></tr>`)
       .join("");
-
     const loads = (s.consolidation && s.consolidation.loads) || [];
     el("tblCons").innerHTML = loads
       .map((p, i) => `<tr><td><input type="number" step="5" data-cn="${i}" data-k="sigma_kpa" value="${p.sigma_kpa}" /></td><td><input type="number" step="0.01" data-cn="${i}" data-k="e" value="${p.e}" /></td></tr>`)
       .join("");
+
+    renderSamplePhotos();
   }
 
   function collectInputs() {
@@ -92,6 +356,12 @@ window.GeoLabApp = (() => {
     if (!s) return;
     s.name = el("inName").value || s.name;
     s.project_name = el("inProj").value || "";
+    if (el("inLabCode")) s.lab_sample_code = el("inLabCode").value || "";
+    s.borehole = el("inBh").value || "";
+    if (el("inRefSpt")) s.ref_spt = el("inRefSpt").value || "";
+    if (el("inDepth")) s.depth_m = Number(el("inDepth").value || 0);
+    if (el("inAbsc")) s.abscissa = el("inAbsc").value || "";
+    if (el("inMatDesc")) s.material_desc = el("inMatDesc").value || "";
     s.wn_pct = Number(el("inWn").value) || 0;
     s.gs = Number(el("inGs").value) || 2.67;
     s.pl_values = el("inPlList").value.split(",").map((x) => Number(x.trim())).filter((n) => !Number.isNaN(n) && n > 0);
@@ -116,8 +386,7 @@ window.GeoLabApp = (() => {
     const scale = Math.min(pw / maxS, ph / (maxS * 0.52));
     const px = (x) => padL + x * scale;
     const py = (y) => h - padB - y * scale;
-    const fg = tc();
-    const grid = gc();
+    const fg = tc(), grid = gc();
     const step = maxS > 400 ? 100 : maxS > 180 ? 50 : 25;
     let ticks = "";
     for (let v = 0; v <= maxS; v += step) {
@@ -133,7 +402,6 @@ window.GeoLabApp = (() => {
       ticks += `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${w - padR}" y2="${gy.toFixed(1)}" stroke="${grid}" stroke-width="1"/>`;
       ticks += `<text x="${padL - 8}" y="${(gy + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${fg}">${Math.round(v)}</text>`;
     }
-
     const arcs = circles.map((c, idx) => {
       const rPx = c.radius_kpa * scale;
       const cx = px(c.center_kpa), cy = py(0);
@@ -152,8 +420,7 @@ window.GeoLabApp = (() => {
         <text x="${padL + 10}" y="${padT + 14}" font-size="11.5" font-weight="700" fill="#dc2626">Triaxial ${tx.test_type}: c' = ${tx.c_eff_kpa} kPa · φ' = ${tx.phi_eff_deg}° (R² = ${tx.r2})</text>
         <text x="${w * 0.5}" y="${h - 6}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${fg}">Esfuerzo normal efectivo σ' (kPa)</text>
         <text x="15" y="${(padT + py(0)) * 0.5}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${fg}" transform="rotate(-90 15 ${(padT + py(0)) * 0.5})">τ (kPa)</text>
-      </svg>
-    `;
+      </svg>`;
   }
 
   function renderResults() {
@@ -175,32 +442,25 @@ window.GeoLabApp = (() => {
     el("tblCbr").innerHTML = (cbr.specimens || [])
       .map((sp) => `<tr><td class="mono">${sp.blows}</td><td class="mono">${sp.gamma_d_kn_m3}</td><td class="mono">${sp.cbr_01_pct}%</td><td class="mono">${sp.cbr_02_pct}%</td><td class="mono"><strong>${sp.cbr_pct}%</strong></td></tr>`)
       .join("");
-    el("cbrNote").innerHTML = `<strong>CBR 95% = ${cbr.cbr_95_pct}%</strong> · CBR 98% = ${cbr.cbr_98_pct}% · Módulo Resiliente estimado <strong>M<sub>r</sub> = ${cbr.mr_95_mpa} MPa</strong> (AASHTO)`;
+    el("cbrNote").innerHTML = `<strong>CBR 95% = ${cbr.cbr_95_pct}%</strong> · CBR 98% = ${cbr.cbr_98_pct}% · Módulo Resiliente <strong>M<sub>r</sub> = ${cbr.mr_95_mpa} MPa</strong> (AASHTO)`;
     el("dsNote").innerHTML = `Envolvente Mohr-Coulomb: <strong>c' = ${ds.c_kpa} kPa</strong> · <strong>φ' = ${ds.phi_deg}°</strong> (R² = ${ds.r2})`;
     el("txNote").innerHTML = `Triaxial ${tx.test_type}: <strong>c' = ${tx.c_eff_kpa} kPa</strong> · <strong>φ' = ${tx.phi_eff_deg}°</strong> (R² = ${tx.r2})`;
     el("consNote").innerHTML = `<strong>C<sub>c</sub> = ${con.cc}</strong> · C<sub>r</sub> = ${con.cr} · σ'<sub>p</sub> = ${con.sigma_p_kpa} kPa · <strong>OCR = ${con.ocr}</strong> (${con.state}) · C<sub>v</sub> = ${con.cv_m2_yr} m²/año`;
 
-    // 1. Granulometría
     const chGrad = chartOf("grad", "chGrad");
     if (chGrad) {
       const svs = [...(state.sample.sieves || [])].filter((x) => x.mm > 0).sort((a, b) => a.mm - b.mm);
       chGrad.setOption({
-        textStyle: { color: fg },
-        tooltip: { trigger: "axis" },
-        grid: { left: 54, right: 20, top: 18, bottom: 42 },
+        textStyle: { color: fg }, tooltip: { trigger: "axis" }, grid: { left: 54, right: 20, top: 18, bottom: 42 },
         xAxis: axisCfg("Abertura / Diámetro (mm)", { type: "log", inverse: true, min: 0.001, max: 100 }),
         yAxis: axisCfg("% Pasa", { type: "value", min: 0, max: 100, nameGap: 36 }),
         series: [{ name: "% Pasa", type: "line", smooth: 0.2, data: svs.map((x) => [x.mm, x.pct_pass]), itemStyle: { color: "#145388" }, areaStyle: { color: "rgba(20,83,136,0.14)" } }],
       });
     }
-
-    // 2. Carta de Casagrande
     const chCas = chartOf("cas", "chCasagrande");
     if (chCas) {
       chCas.setOption({
-        textStyle: { color: fg },
-        tooltip: {},
-        grid: { left: 52, right: 18, top: 34, bottom: 40 },
+        textStyle: { color: fg }, tooltip: {}, grid: { left: 52, right: 18, top: 34, bottom: 40 },
         legend: { top: 2, data: ["Línea A", "Línea U", "Muestra"], textStyle: { color: fg, fontSize: 10 } },
         xAxis: axisCfg("Límite Líquido LL (%)", { type: "value", min: 0, max: 100 }),
         yAxis: axisCfg("Índice Plasticidad IP (%)", { type: "value", min: 0, max: 65, nameGap: 34 }),
@@ -211,26 +471,20 @@ window.GeoLabApp = (() => {
         ],
       });
     }
-
-    // 3. Curva de Fluidez LL
     const chFl = chartOf("flow", "chFlow");
     if (chFl) {
       const lls = (state.sample.ll_points || []).filter((p) => p.blows > 0);
       let fitLine = [];
       if (lls.length >= 2) {
-        const xs = lls.map((p) => Math.log10(p.blows));
-        const ys = lls.map((p) => p.w_pct);
-        const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
-        const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+        const xs = lls.map((p) => Math.log10(p.blows)), ys = lls.map((p) => p.w_pct);
+        const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
         const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0) || 1;
         const slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / den;
         const ic = my - slope * mx;
         fitLine = [[12, Number((ic + slope * Math.log10(12)).toFixed(2))], [45, Number((ic + slope * Math.log10(45)).toFixed(2))]];
       }
       chFl.setOption({
-        textStyle: { color: fg },
-        tooltip: {},
-        grid: { left: 52, right: 18, top: 30, bottom: 40 },
+        textStyle: { color: fg }, tooltip: {}, grid: { left: 52, right: 18, top: 30, bottom: 40 },
         legend: { top: 2, data: ["Ensayos", "Ajuste", "LL (N=25)"], textStyle: { color: fg, fontSize: 10 } },
         xAxis: axisCfg("Número de Golpes N", { type: "log", min: 10, max: 50 }),
         yAxis: axisCfg("Humedad w (%)", { type: "value", scale: true, nameGap: 36 }),
@@ -241,13 +495,10 @@ window.GeoLabApp = (() => {
         ],
       });
     }
-
-    // 4. Proctor + ZAV
     const chPr = chartOf("pr", "chProctor");
     if (chPr) {
       chPr.setOption({
-        textStyle: { color: fg },
-        tooltip: { trigger: "axis" },
+        textStyle: { color: fg }, tooltip: { trigger: "axis" },
         legend: { top: 2, data: ["Ajuste Proctor", "Cero Vacíos (Sr=100%)", "Ensayos"], textStyle: { color: fg, fontSize: 10.5 } },
         grid: { left: 58, right: 20, top: 34, bottom: 42 },
         xAxis: axisCfg("Humedad w (%)", { type: "value", scale: true }),
@@ -259,27 +510,19 @@ window.GeoLabApp = (() => {
         ],
       });
     }
-
-    // 5. CBR vs Densidad
     const chCbr = chartOf("cbr", "chCbr");
     if (chCbr) {
       chCbr.setOption({
-        textStyle: { color: fg },
-        tooltip: {},
-        grid: { left: 54, right: 20, top: 20, bottom: 42 },
+        textStyle: { color: fg }, tooltip: {}, grid: { left: 54, right: 20, top: 20, bottom: 42 },
         xAxis: axisCfg("Peso unitario seco γd (kN/m³)", { type: "value", scale: true }),
         yAxis: axisCfg("CBR (%)", { type: "value", nameGap: 36 }),
         series: [{ type: "line", smooth: true, symbolSize: 9, data: (cbr.specimens || []).map((p) => [p.gamma_d_kn_m3, p.cbr_pct]), itemStyle: { color: "#145388" } }],
       });
     }
-
-    // 6. Direct Shear
     const chDs = chartOf("ds", "chDs");
     if (chDs) {
       chDs.setOption({
-        textStyle: { color: fg },
-        tooltip: {},
-        grid: { left: 54, right: 20, top: 20, bottom: 42 },
+        textStyle: { color: fg }, tooltip: {}, grid: { left: 54, right: 20, top: 20, bottom: 42 },
         xAxis: axisCfg("Esfuerzo normal efectivo σ'n (kPa)", { type: "value", min: 0 }),
         yAxis: axisCfg("Resistencia al corte τ pico (kPa)", { type: "value", min: 0, nameGap: 38 }),
         series: [
@@ -289,13 +532,10 @@ window.GeoLabApp = (() => {
       });
     }
     renderMohrSvg(tx);
-
-    // 7. Consolidación
     const chCon = chartOf("con", "chCons");
     if (chCon) {
       chCon.setOption({
-        textStyle: { color: fg },
-        tooltip: { trigger: "axis" },
+        textStyle: { color: fg }, tooltip: { trigger: "axis" },
         legend: { top: 2, data: ["Rama de Carga", "Descarga"], textStyle: { color: fg, fontSize: 10.5 } },
         grid: { left: 60, right: 22, top: 34, bottom: 42 },
         xAxis: axisCfg("Esfuerzo efectivo vertical σ'v (kPa)", { type: "log" }),
@@ -306,38 +546,26 @@ window.GeoLabApp = (() => {
         ],
       });
     }
-
     updateSettlement1D(con);
-
     el("sbLeft").textContent = `${state.sample.name} · ${cl.uscs} / ${cl.aashto} · c'=${ds.c_kpa} kPa, φ'=${ds.phi_deg}°`;
     el("sbRight").textContent = `CBR 95% = ${cbr.cbr_95_pct}% | Cc = ${con.cc}`;
   }
 
   function updateSettlement1D(con) {
-    const box = el("setResultBox");
-    const badge = el("setStateBadge");
+    const box = el("setResultBox"), badge = el("setStateBadge");
     if (!box || !con) return;
     const H = Math.max(0.1, Number(el("inSetH")?.value) || 4.0);
     const dSig = Math.max(0.1, Number(el("inSetDsig")?.value) || 80.0);
     const drainDiv = Number(el("selSetDrain")?.value) || 2;
-    const s0 = Math.max(1.0, Number(con.sigma_v0_kpa || state.sample?.sigma_v0_kpa || 60.0));
+    const s0 = Math.max(1.0, Number(con.sigma_v0_kpa || 60.0));
     const sp = Math.max(s0, Number(con.sigma_p_kpa || s0));
     const sf = s0 + dSig;
     const e0 = Number((con.loads && con.loads[0] && con.loads[0].e) || 1.15);
-    const cc = Number(con.cc || 0.3);
-    const cr = Number(con.cr || 0.06);
-    let dh_m = 0;
-    let mode = "";
-    if (s0 >= sp * 0.98) {
-      dh_m = (cc * H / (1 + e0)) * Math.log10(sf / s0);
-      mode = "Normalmente Consolidado (NC)";
-    } else if (sf <= sp) {
-      dh_m = (cr * H / (1 + e0)) * Math.log10(sf / s0);
-      mode = "Sobreconsolidado (σ'v0 + Δσ ≤ σ'p)";
-    } else {
-      dh_m = (cr * H / (1 + e0)) * Math.log10(sp / s0) + (cc * H / (1 + e0)) * Math.log10(sf / sp);
-      mode = "Transición OC → NC (cruza σ'p)";
-    }
+    const cc = Number(con.cc || 0.3), cr = Number(con.cr || 0.06);
+    let dh_m = 0, mode = "";
+    if (s0 >= sp * 0.98) { dh_m = (cc * H / (1 + e0)) * Math.log10(sf / s0); mode = "Normalmente Consolidado (NC)"; }
+    else if (sf <= sp) { dh_m = (cr * H / (1 + e0)) * Math.log10(sf / s0); mode = "Sobreconsolidado (σ'v0 + Δσ ≤ σ'p)"; }
+    else { dh_m = (cr * H / (1 + e0)) * Math.log10(sp / s0) + (cc * H / (1 + e0)) * Math.log10(sf / sp); mode = "Transición OC → NC (cruza σ'p)"; }
     const dh_cm = dh_m * 100.0;
     const cv_cm2_min = Math.max(1e-4, Number(con.cv_cm2_s || 0.0005) * 60.0);
     const hdr_cm = (H * 100.0) / drainDiv;
@@ -379,9 +607,27 @@ window.GeoLabApp = (() => {
     toast(`Muestra cargada: ${r.sample.name}`);
   }
 
-  function download(fmt) {
+  async function download(fmt) {
     if (!state.sid) return;
-    window.location.href = `/api/samples/${state.sid}/export/${fmt}`;
+    const tpl = encodeURIComponent(state.reportCfg?.template_style || "iso_17025");
+    window.location.href = `/api/samples/${state.sid}/export/${fmt}?template=${tpl}`;
+  }
+
+  function _wireImgUpload(inpId, key) {
+    const inp = el(inpId);
+    if (!inp) return;
+    inp.onchange = (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const rdr = new FileReader();
+      rdr.onload = async () => {
+        state.reportCfg[key] = rdr.result;
+        fillLabConfigForm();
+        await saveLabConfig(true);
+        toast("Imagen guardada en el formato.");
+      };
+      rdr.readAsDataURL(f);
+    };
   }
 
   async function init() {
@@ -404,6 +650,93 @@ window.GeoLabApp = (() => {
       if (el(id)) el(id).addEventListener("input", () => { if (state.res && state.res.consolidation) updateSettlement1D(state.res.consolidation); });
       if (el(id)) el(id).addEventListener("change", () => { if (state.res && state.res.consolidation) updateSettlement1D(state.res.consolidation); });
     });
+
+    // Plantillas, logos y firmas
+    document.querySelectorAll("#labTplCards .tpl-card").forEach((card) => {
+      card.onclick = () => {
+        document.querySelectorAll("#labTplCards .tpl-card").forEach((c) => c.classList.remove("active"));
+        card.classList.add("active");
+        state.reportCfg.template_style = card.dataset.tpl;
+      };
+    });
+    el("btnSaveLabCfg").onclick = () => saveLabConfig(false);
+    el("btnExpPdfTpl").onclick = async () => { await saveLabConfig(true); download("pdf"); };
+    el("btnExpXlsxTpl").onclick = async () => { await saveLabConfig(true); download("xlsx"); };
+    _wireImgUpload("upLabLogo", "logo_lab_b64");
+    _wireImgUpload("upCliLogo", "logo_client_b64");
+    _wireImgUpload("upSigOp", "sig_operator_b64");
+    _wireImgUpload("upSigRev", "sig_reviewer_b64");
+    _wireImgUpload("upSigDir", "sig_director_b64");
+    document.querySelectorAll("[data-clear-lc]").forEach((btn) => {
+      btn.onclick = async () => {
+        state.reportCfg[btn.dataset.clearLc] = "";
+        fillLabConfigForm();
+        await saveLabConfig(true);
+      };
+    });
+
+    // Fotos de muestra
+    el("upSamplePhoto").onchange = (e) => {
+      const f = e.target.files[0];
+      if (!f || !state.sample) return;
+      const rdr = new FileReader();
+      rdr.onload = async () => {
+        state.sample.photos = state.sample.photos || [];
+        state.sample.photos.push({
+          title: f.name.replace(/\.[^.]+$/, ""),
+          category: el("selPhotoCat")?.value || "Muestra Inicial",
+          caption: "Registro fotográfico de laboratorio",
+          data_uri: rdr.result,
+        });
+        renderSamplePhotos();
+        await runAnalyze();
+        toast("Fotografía agregada al informe.");
+      };
+      rdr.readAsDataURL(f);
+    };
+
+    // Órdenes de ensayo
+    el("glOrdSel").onchange = (e) => { state.activeOrdId = e.target.value ? Number(e.target.value) : null; renderLabOrderPanel(); };
+    el("glOrdType").onchange = () => renderLabOrderTable();
+    el("btnGlNewOrd").onclick = () => {
+      state.activeOrdId = null;
+      el("glOrdNum").value = `OE-LAB-2026-${String(state.orders.length + 1).padStart(3, "0")}`;
+      state.ordItemsDraft = [];
+      renderLabOrderTable();
+    };
+    el("btnGlAddRow").onclick = () => {
+      state.ordItemsDraft.push({
+        borehole: state.sample?.borehole || "P-01",
+        sample_code: `M-${String(state.ordItemsDraft.length + 1).padStart(2, "0")}`,
+        sample_type: "SS", depth_from_m: 1.5, depth_to_m: 2.0, uscs: "CL",
+        tests: { w_nat: true, gran_lav: true, atterberg: true },
+      });
+      renderLabOrderTable();
+    };
+    el("btnGlSaveOrd").onclick = () => saveLabOrder(false);
+    el("btnGlDelOrd").onclick = async () => {
+      if (!state.activeOrdId) return;
+      const r = await api(`/api/lab-orders/${state.activeOrdId}`, { method: "DELETE" });
+      state.orders = r.orders || [];
+      state.activeOrdId = state.orders[0]?.id || null;
+      renderLabOrderPanel();
+      toast("Orden eliminada.");
+    };
+    el("btnGlOrdPdf").onclick = async () => { const id = await saveLabOrder(true); if (id) window.location.href = `/api/lab-orders/${id}/export/pdf`; };
+    el("btnGlOrdXlsx").onclick = async () => { const id = await saveLabOrder(true); if (id) window.location.href = `/api/lab-orders/${id}/export/xlsx`; };
+    el("inImportGeorder").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const fd = new FormData();
+      fd.append("file", f);
+      const r = await api("/api/lab-orders/import-georder?create_samples=true", { method: "POST", body: fd });
+      state.orders = r.orders || [];
+      state.activeOrdId = r.order_id;
+      renderLabOrderPanel();
+      await refreshList(r.created_sample_ids?.[0]);
+      toast(`Orden importada (${r.created_sample_ids?.length || 0} muestras creadas).`);
+    };
+
     document.body.addEventListener("click", (e) => {
       const dSv = e.target.closest("[data-del-sv]");
       if (dSv && state.sample.sieves.length > 2) { collectInputs(); state.sample.sieves.splice(Number(dSv.dataset.delSv), 1); fillTables(); }
@@ -415,6 +748,14 @@ window.GeoLabApp = (() => {
 
     const qp = new URLSearchParams(window.location.search);
     if (qp.get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+
+    const [cfgRes, ordRes] = await Promise.all([api("/api/report-config"), api("/api/lab-orders")]);
+    state.reportCfg = cfgRes.report_config || {};
+    state.orders = ordRes.orders || [];
+    state.orderCatalog = ordRes.catalog || {};
+    state.activeOrdId = state.orders[0]?.id || null;
+    fillLabConfigForm();
+    renderLabOrderPanel();
     await refreshList();
     if (qp.get("tab")) switchTab(qp.get("tab"));
   }

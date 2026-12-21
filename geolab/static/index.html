@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GeoLab v1.1.0 — Laboratorio de Suelos, Rocas y Pavimentos (INVIAS / ASTM)</title>
+  <title>GeoLab v1.2.0 — Laboratorio de Suelos, Rocas y Pavimentos (INVIAS 2022 / ASTM)</title>
   <link rel="icon" type="image/x-icon" href="/static/assets/geolab_app.ico" />
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
@@ -24,10 +24,11 @@
         <div class="menu-group">
           <button type="button" class="menu-btn">Ensayos</button>
           <div class="menu-dropdown">
-            <button type="button" onclick="document.querySelector('[data-tab=t1]').click()">1. Granulometría y Atterberg (USCS / AASHTO)</button>
-            <button type="button" onclick="document.querySelector('[data-tab=t2]').click()">2. Compactación Proctor, ZAV y CBR / M<sub>r</sub></button>
-            <button type="button" onclick="document.querySelector('[data-tab=t3]').click()">3. Corte Directo y Triaxial (Mohr-Coulomb)</button>
-            <button type="button" onclick="document.querySelector('[data-tab=t4]').click()">4. Consolidación 1D (Casagrande C<sub>c</sub> / OCR)</button>
+            <button type="button" onclick="document.querySelector('[data-tab=t1]').click()">1. Granulometría y Atterberg (INV E-123/125/126-22)</button>
+            <button type="button" onclick="document.querySelector('[data-tab=t2]').click()">2. Proctor, ZAV y CBR (INV E-141/142/148-22)</button>
+            <button type="button" onclick="document.querySelector('[data-tab=t3]').click()">3. Corte Directo y Triaxial (INV E-154/153-22)</button>
+            <button type="button" onclick="document.querySelector('[data-tab=t4]').click()">4. Consolidación 1D (INV E-151-22)</button>
+            <button type="button" onclick="document.querySelector('[data-tab=t6]').click()">6. Órdenes de Ensayo (.georder / PDF / Excel)</button>
           </div>
         </div>
         <div class="menu-group">
@@ -40,8 +41,8 @@
         <div class="menu-group">
           <button type="button" class="menu-btn">Exportar</button>
           <div class="menu-dropdown">
-            <button type="button" onclick="window.GeoLabApp.download('pdf')">Informe de Laboratorio .PDF (240 DPI)</button>
-            <button type="button" onclick="window.GeoLabApp.download('xlsx')">Libro Excel Formulado (5 hojas .XLSX)</button>
+            <button type="button" onclick="window.GeoLabApp.download('pdf')">Informe de Laboratorio .PDF (Plantilla Activa)</button>
+            <button type="button" onclick="window.GeoLabApp.download('xlsx')">Libro Excel Formulado (.XLSX con logos y fotos)</button>
             <button type="button" onclick="window.GeoLabApp.download('slope-material')">Puente Material hacia Slope (.JSON)</button>
             <button type="button" onclick="window.GeoLabApp.download('geolab')">Respaldo Completo .GEOLAB</button>
           </div>
@@ -49,23 +50,23 @@
         <div class="menu-group">
           <button type="button" class="menu-btn">Ayuda</button>
           <div class="menu-dropdown">
-            <button type="button" onclick="window.GeoLabHelp.open('norms')">F1 · Normativa INV E / ASTM</button>
+            <button type="button" onclick="window.GeoLabHelp.open('norms')">F1 · Normativa INVIAS 2022 / ASTM</button>
             <button type="button" onclick="window.GeoLabHelp.open('sim_att')">Simulador 3D Atterberg (Casagrande)</button>
             <button type="button" onclick="window.GeoLabHelp.open('sim_shear')">Simulador 3D Corte Directo (Mohr-Coulomb)</button>
             <button type="button" onclick="window.GeoLabHelp.open('sim_proctor')">Simulador 3D Proctor &amp; CBR</button>
             <button type="button" onclick="window.GeoLabHelp.open('qa')">Benchmarks &amp; Verificación Numérica (QA)</button>
-            <button type="button" onclick="window.GeoLabHelp.open('interop')">Puente GeoLab → Slope &amp; Pavimentos</button>
+            <button type="button" onclick="window.GeoLabHelp.open('interop')">Puente GeoLab → Slope &amp; Logs</button>
           </div>
         </div>
       </div>
-      <span class="mono" style="color:var(--text-muted);">Benchline GeoLab v1.1.0 · INV E-123/125/141/148/151/154 · ASTM</span>
+      <span class="mono" style="color:var(--text-muted);">Benchline GeoLab v1.2.0 · INV E-122 a E-154-22 · ASTM</span>
     </nav>
 
     <header class="toolbar">
       <div class="brand-row">
         <img src="/static/assets/geolab_mark.svg" alt="GeoLab" />
         <span class="brand-title">GeoLab</span>
-        <span class="ver-pill">v1.1.0</span>
+        <span class="ver-pill">v1.2.0</span>
         <select id="selSample" class="proj-select"></select>
         <select id="selPreset" class="preset-select">
           <option value="">+ Muestra Ref.…</option>
@@ -76,25 +77,26 @@
       </div>
       <div class="tb-actions">
         <button type="button" class="btn btn-primary" id="btnCalcAll">▶ Calcular Ensayos</button>
-        <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.download('pdf')">Informe PDF 240 DPI</button>
+        <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.download('pdf')">Informe PDF</button>
         <button type="button" class="btn" onclick="window.GeoLabApp.download('xlsx')">Excel .XLSX</button>
+        <button type="button" class="btn" onclick="document.querySelector('[data-tab=t6]').click()">Órdenes de Ensayo</button>
         <button type="button" class="btn" onclick="window.GeoLabApp.download('slope-material')">Enviar a Slope</button>
         <button type="button" class="btn btn-xs" id="btnTheme">Tema</button>
       </div>
     </header>
 
     <div class="tabstrip">
-      <button type="button" class="tab-btn active" data-tab="t1">1. Granulometría, Atterberg &amp; USCS/AASHTO</button>
-      <button type="button" class="tab-btn" data-tab="t2">2. Proctor &amp; CBR (Pavimentos)</button>
-      <button type="button" class="tab-btn" data-tab="t3">3. Corte Directo &amp; Triaxial (Mohr-Coulomb)</button>
-      <button type="button" class="tab-btn" data-tab="t4">4. Consolidación 1D (Casagrande Cc / OCR)</button>
-      <button type="button" class="tab-btn" data-tab="t5">5. Informe PDF, Excel &amp; Puente Slope</button>
+      <button type="button" class="tab-btn active" data-tab="t1">1. Granulometría &amp; Atterberg</button>
+      <button type="button" class="tab-btn" data-tab="t2">2. Proctor &amp; CBR</button>
+      <button type="button" class="tab-btn" data-tab="t3">3. Corte Directo &amp; Triaxial</button>
+      <button type="button" class="tab-btn" data-tab="t4">4. Consolidación 1D</button>
+      <button type="button" class="tab-btn" data-tab="t5">5. Formatos, Logos, Fotos y Exportación</button>
+      <button type="button" class="tab-btn" data-tab="t6">6. Órdenes de Ensayo</button>
     </div>
 
     <main class="workspace">
-      <!-- KPI GLOBAL BAR -->
       <div class="kpi-strip" style="grid-template-columns:repeat(6, minmax(0, 1fr));">
-        <div class="kpi-box"><div class="kpi-lbl">USCS (ASTM D2487)</div><div class="kpi-val" id="kUscs">-</div></div>
+        <div class="kpi-box"><div class="kpi-lbl">USCS (ASTM D2487-17e1)</div><div class="kpi-val" id="kUscs">-</div></div>
         <div class="kpi-box"><div class="kpi-lbl">AASHTO M 145</div><div class="kpi-val" id="kAashto">-</div></div>
         <div class="kpi-box"><div class="kpi-lbl">LL / LP / IP (%)</div><div class="kpi-val" id="kAtt" style="font-size:13.5px;">-</div></div>
         <div class="kpi-box"><div class="kpi-lbl">Proctor / CBR 95%</div><div class="kpi-val" id="kCbr" style="font-size:13.5px;">-</div></div>
@@ -111,20 +113,25 @@
               <div class="form-grid">
                 <div class="field" style="grid-column:1 / -1;"><label>Nombre de Muestra</label><input id="inName" /></div>
                 <div class="field"><label>Proyecto</label><input id="inProj" /></div>
-                <div class="field"><label>Sondeo / Prof. (m)</label><input id="inBh" /></div>
+                <div class="field"><label>Cód. Muestra Lab.</label><input id="inLabCode" /></div>
+                <div class="field"><label>Sondeo / Apique</label><input id="inBh" /></div>
+                <div class="field"><label>Ref. Campo (SPT/Shelby)</label><input id="inRefSpt" /></div>
+                <div class="field"><label>Profundidad (m)</label><input type="number" step="0.05" id="inDepth" /></div>
+                <div class="field"><label>Abscisa / Ubicación</label><input id="inAbsc" /></div>
                 <div class="field"><label>Humedad Natural wn (%)</label><input type="number" step="0.1" id="inWn" /></div>
                 <div class="field"><label>Gravedad Específica Gs</label><input type="number" step="0.01" id="inGs" /></div>
+                <div class="field" style="grid-column:1 / -1;"><label>Descripción del Material</label><input id="inMatDesc" /></div>
               </div>
               <div id="clSummaryNote" class="note-box"></div>
             </div>
 
             <div class="card">
-              <div class="card-head"><span>Granulometría (INV E-123)</span><button type="button" class="btn btn-xs" id="btnAddSieve">+ Tamiz</button></div>
+              <div class="card-head"><span>Granulometría (INV E-123/214-22 · ASTM D6913)</span><button type="button" class="btn btn-xs" id="btnAddSieve">+ Tamiz</button></div>
               <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Tamiz</th><th>mm</th><th>% Pasa</th><th></th></tr></thead><tbody id="tblSieves"></tbody></table></div>
             </div>
 
             <div class="card">
-              <div class="card-head"><span>Límite Líquido (Golpes N vs w%) y Límite Plástico</span></div>
+              <div class="card-head"><span>Límites de Atterberg (INV E-125/126-22 · ASTM D4318)</span></div>
               <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Golpes N</th><th>Humedad w (%)</th></tr></thead><tbody id="tblLl"></tbody></table></div>
               <div class="field" style="margin-top:6px;"><label>Lecturas Límite Plástico LP (%, separadas por coma)</label><input id="inPlList" class="mono" /></div>
             </div>
@@ -143,12 +150,12 @@
         <div class="split-left">
           <div>
             <div class="card">
-              <div class="card-head"><span>Compactación Proctor (INV E-141 / E-142)</span><button type="button" class="btn btn-xs" id="btnAddProctor">+ Punto</button></div>
+              <div class="card-head"><span>Compactación Proctor (INV E-141/142-22)</span><button type="button" class="btn btn-xs" id="btnAddProctor">+ Punto</button></div>
               <div class="tbl-scroll"><table class="tbl"><thead><tr><th>w (%)</th><th>γd (kN/m³)</th><th></th></tr></thead><tbody id="tblProctor"></tbody></table></div>
             </div>
             <div class="card">
-              <div class="card-head"><span>Especímenes CBR (INV E-148)</span></div>
-              <table class="tbl"><thead><tr><th>Golpes</th><th>γd</th><th>σ 0.1" (MPa)</th><th>σ 0.2" (MPa)</th><th>CBR %</th></tr></thead><tbody id="tblCbr"></tbody></table>
+              <div class="card-head"><span>Especímenes CBR (INV E-148-22 · ASTM D1883-21)</span></div>
+              <table class="tbl"><thead><tr><th>Golpes</th><th>γd</th><th>CBR 0.1"</th><th>CBR 0.2"</th><th>CBR %</th></tr></thead><tbody id="tblCbr"></tbody></table>
               <div id="cbrNote" class="note-box"></div>
             </div>
           </div>
@@ -164,12 +171,12 @@
         <div class="split-left">
           <div>
             <div class="card">
-              <div class="card-head"><span>Corte Directo (ASTM D3080 / INV E-154)</span><button type="button" class="btn btn-xs" id="btnAddDs">+ Carga</button></div>
+              <div class="card-head"><span>Corte Directo (INV E-154-22 · ASTM D3080-11)</span><button type="button" class="btn btn-xs" id="btnAddDs">+ Carga</button></div>
               <table class="tbl"><thead><tr><th>σ'n (kPa)</th><th>τ pico (kPa)</th><th></th></tr></thead><tbody id="tblDs"></tbody></table>
               <div id="dsNote" class="note-box"></div>
             </div>
             <div class="card">
-              <div class="card-head"><span>Ensayo Triaxial CU / CD (ASTM D4767)</span></div>
+              <div class="card-head"><span>Ensayo Triaxial CU / CD (INV E-153-22 · ASTM D4767-20)</span></div>
               <table class="tbl"><thead><tr><th>σ3 (kPa)</th><th>Δσ falla (kPa)</th><th>u falla (kPa)</th></tr></thead><tbody id="tblTx"></tbody></table>
               <div id="txNote" class="note-box"></div>
             </div>
@@ -185,7 +192,7 @@
       <section class="tab-pane" id="t4">
         <div class="split-left">
           <div class="card">
-            <div class="card-head"><span>Consolidación Unidimensional (INV E-151)</span></div>
+            <div class="card-head"><span>Consolidación Unidimensional (INV E-151-22 · ASTM D2435-20)</span></div>
             <div class="form-grid" style="margin-bottom:8px;">
               <div class="field"><label>σ'v0 In-situ (kPa)</label><input type="number" step="5" id="inSigV0" /></div>
               <div class="field"><label>t50 ref (min)</label><input type="number" step="0.5" id="inT50" /></div>
@@ -211,38 +218,207 @@
         </div>
       </section>
 
-      <!-- TAB 5: EXPORTS -->
+      <!-- TAB 5: FORMATOS DE INFORME, LOGOS, FIRMAS, REGISTRO FOTOGRÁFICO Y EXPORTACIÓN -->
       <section class="tab-pane" id="t5">
+        <div class="card">
+          <div class="card-head">
+            <span>1. Estilo de Formato de Informe, Logos, Equipos y Firmas</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-primary" id="btnSaveLabCfg">Guardar Formato y Logos</button>
+              <button type="button" class="btn btn-xs btn-accent" id="btnExpPdfTpl">Exportar Informe .PDF</button>
+              <button type="button" class="btn btn-xs" id="btnExpXlsxTpl">Exportar Libro .XLSX</button>
+            </div>
+          </div>
+
+          <div class="tpl-grid" id="labTplCards">
+            <button type="button" class="tpl-card active" data-tpl="iso_17025">
+              <span class="tpl-tag">Multipágina · ISO/IEC 17025</span>
+              <strong>Informe Corporativo Acreditado</strong>
+              <small>Incluye Carta de Entrega opcional, hojas separadas por ensayo con gráficas 240 DPI, condiciones ambientales (T/HR), registro fotográfico de probetas y 4 firmas de aprobación.</small>
+            </button>
+            <button type="button" class="tpl-card" data-tpl="sgi_invias">
+              <span class="tpl-tag">2 Páginas · SGI INVIAS 2022</span>
+              <strong>Formato SGI Consultoría / Pavimentos</strong>
+              <small>Encabezado SGI (Código, Versión, Vigencia), tabla de equipos calibrados, panel de resultados INV E-22, tablas de tamizado/CBR, registro fotográfico y firmas SGI.</small>
+            </button>
+            <button type="button" class="tpl-card" data-tpl="benchline_compact">
+              <span class="tpl-tag">1 Página · Ejecutivo</span>
+              <strong>Resumen Ejecutivo Benchline</strong>
+              <small>Lámina compacta de alta densidad con logos duales, panel científico 4 gráficas 240 DPI, tabla normativa consolidada y cuadro de firmas.</small>
+            </button>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="field"><label>Nombre del Laboratorio</label><input id="lcLabName" /></div>
+            <div class="field"><label>Acreditación / SGI</label><input id="lcLabAccred" /></div>
+            <div class="field"><label>Dirección y Contacto</label><input id="lcLabAddr" /></div>
+            <div class="field"><label>Informe N°</label><input id="lcReportNo" /></div>
+            <div class="field"><label>Código Formato (ej. LAB-PO10-FOR71)</label><input id="lcFormatCode" /></div>
+            <div class="field"><label>Revisión / Vigencia</label><input id="lcFormatRev" /></div>
+            <div class="field"><label>Cliente / Entidad</label><input id="lcClient" /></div>
+            <div class="field"><label>Solicitado por</label><input id="lcReqBy" /></div>
+            <div class="field"><label>Contrato / Referencia</label><input id="lcContract" /></div>
+            <div class="field"><label>Fecha Recibido</label><input type="date" id="lcDateRec" /></div>
+            <div class="field"><label>Fecha Fin Ensayos</label><input type="date" id="lcDateEnd" /></div>
+            <div class="field"><label>Fecha Emisión Informe</label><input type="date" id="lcDateIss" /></div>
+            <div class="field"><label>Temperatura Ambiental (°C)</label><input id="lcTemp" /></div>
+            <div class="field"><label>Humedad Relativa (% HR)</label><input id="lcRh" /></div>
+            <div class="field"><label style="display:flex;align-items:center;gap:6px;margin-top:16px;"><input type="checkbox" id="lcCoverChk" checked style="width:auto;" /> Incluir Carta de Entrega (ISO 17025)</label></div>
+            <div class="field"><label>Equipo Balanza</label><input id="lcEqBal" /></div>
+            <div class="field"><label>Equipo Horno / Tamices</label><input id="lcEqOven" /></div>
+            <div class="field"><label>Equipo Prensa / Corte / Triaxial</label><input id="lcEqPress" /></div>
+            <div class="field"><label>Ejecutó / Laboratorista</label><input id="lcOpName" /></div>
+            <div class="field"><label>Revisó / Coord. Técnica</label><input id="lcTechRev" /></div>
+            <div class="field"><label>Revisó Calidad / Aprobó Director</label><input id="lcDirector" /></div>
+            <div class="field" style="grid-column:1 / -1;"><label>Observaciones del Informe</label><textarea id="lcObs" rows="3"></textarea></div>
+          </div>
+
+          <div class="brand-uploads">
+            <div class="upload-box">
+              <strong style="font-size:11px;">Logo Laboratorio</strong>
+              <div id="prevLabLogo" class="upload-placeholder">Sin logo cargado</div>
+              <div style="display:flex;gap:4px;">
+                <label class="btn btn-xs" style="cursor:pointer;">Cargar <input type="file" id="upLabLogo" accept="image/*" style="display:none;" /></label>
+                <button type="button" class="btn btn-xs" data-clear-lc="logo_lab_b64">Quitar</button>
+              </div>
+            </div>
+            <div class="upload-box">
+              <strong style="font-size:11px;">Logo Cliente / Acreditación</strong>
+              <div id="prevCliLogo" class="upload-placeholder">Opcional</div>
+              <div style="display:flex;gap:4px;">
+                <label class="btn btn-xs" style="cursor:pointer;">Cargar <input type="file" id="upCliLogo" accept="image/*" style="display:none;" /></label>
+                <button type="button" class="btn btn-xs" data-clear-lc="logo_client_b64">Quitar</button>
+              </div>
+            </div>
+            <div class="upload-box">
+              <strong style="font-size:11px;">Firma Laboratorista</strong>
+              <div id="prevSigOp" class="upload-placeholder">Opcional</div>
+              <div style="display:flex;gap:4px;">
+                <label class="btn btn-xs" style="cursor:pointer;">Cargar <input type="file" id="upSigOp" accept="image/*" style="display:none;" /></label>
+                <button type="button" class="btn btn-xs" data-clear-lc="sig_operator_b64">Quitar</button>
+              </div>
+            </div>
+            <div class="upload-box">
+              <strong style="font-size:11px;">Firma Coord. Técnica</strong>
+              <div id="prevSigRev" class="upload-placeholder">Opcional</div>
+              <div style="display:flex;gap:4px;">
+                <label class="btn btn-xs" style="cursor:pointer;">Cargar <input type="file" id="upSigRev" accept="image/*" style="display:none;" /></label>
+                <button type="button" class="btn btn-xs" data-clear-lc="sig_reviewer_b64">Quitar</button>
+              </div>
+            </div>
+            <div class="upload-box">
+              <strong style="font-size:11px;">Firma Director Lab.</strong>
+              <div id="prevSigDir" class="upload-placeholder">Opcional</div>
+              <div style="display:flex;gap:4px;">
+                <label class="btn btn-xs" style="cursor:pointer;">Cargar <input type="file" id="upSigDir" accept="image/*" style="display:none;" /></label>
+                <button type="button" class="btn btn-xs" data-clear-lc="sig_director_b64">Quitar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>2. Registro Fotográfico de la Muestra / Probetas (se inserta en PDF y Excel)</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select id="selPhotoCat" style="font-size:11.5px;padding:3px 6px;">
+                <option value="Muestra Inicial">Muestra Inicial</option>
+                <option value="Probeta Antes de Falla">Probeta Antes de Falla</option>
+                <option value="Probeta Después de Falla">Probeta Después de Falla</option>
+                <option value="Equipo / Ensayo">Equipo / Ensayo</option>
+              </select>
+              <label class="btn btn-xs btn-primary" style="cursor:pointer;">+ Adjuntar Foto <input type="file" id="upSamplePhoto" accept="image/*" style="display:none;" /></label>
+            </div>
+          </div>
+          <div class="photo-grid" id="samplePhotosGrid"></div>
+        </div>
+
         <div class="export-grid">
           <div class="exp-card">
-            <div><span class="exp-tag">PDF · 240 DPI</span><h4>Informe Integral de Laboratorio</h4><p>Memoria técnica PDF con las 4 gráficas científicas a 240 DPI (granulometría, Proctor/ZAV, Mohr-Coulomb y consolidación) y tabla normativa INV E / ASTM.</p></div>
-            <button type="button" class="btn btn-primary" onclick="window.GeoLabApp.download('pdf')">Descargar .PDF</button>
+            <div><span class="exp-tag">PDF · PLANTILLA ACTIVA</span><h4>Informe Corporativo de Laboratorio</h4><p>Genera el informe completo en el estilo seleccionado (ISO 17025, SGI INVIAS 2022 o Ejecutivo) con gráficas 240 DPI, fotos de probetas, logos y firmas.</p></div>
+            <button type="button" class="btn btn-primary" onclick="window.GeoLabApp.download('pdf')">Descargar Informe .PDF</button>
           </div>
           <div class="exp-card">
-            <div><span class="exp-tag">XLSX · 5 HOJAS FORMULADAS</span><h4>Libro Excel con Fórmulas Vivas</h4><p>Resumen normativo, tamices, compactación Proctor/CBR, regresión lineal Mohr-Coulomb (<code>SLOPE/INTERCEPT</code>) y consolidación 1D.</p></div>
-            <button type="button" class="btn" onclick="window.GeoLabApp.download('xlsx')">Descargar .XLSX</button>
+            <div><span class="exp-tag">XLSX · FORMULADO + LOGOS</span><h4>Libro Excel Técnico (5 Hojas)</h4><p>Hoja imprimible con logos, gráficas, fotografías y firmas + 4 hojas de cálculo con fórmulas vivas de tamizado, Proctor, Mohr-Coulomb y consolidación.</p></div>
+            <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.download('xlsx')">Descargar Libro .XLSX</button>
           </div>
           <div class="exp-card">
-            <div><span class="exp-tag">INTEROPERABILIDAD · SLOPE</span><h4>Puente Directo hacia Benchline Slope</h4><p>Exporta parámetros caracterizados (<code>c'</code>, <code>φ'</code>, <code>γ_nat</code>, <code>USCS</code>, <code>CBR</code>, <code>Mr</code>) listos para modelar estabilidad de taludes y pavimentos.</p></div>
-            <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.download('slope-material')">Exportar Material Slope (.JSON)</button>
+            <div><span class="exp-tag">INTEROPERABILIDAD · SLOPE</span><h4>Puente Directo hacia Benchline Slope</h4><p>Exporta parámetros caracterizados (<code>c'</code>, <code>φ'</code>, <code>γ_nat</code>, <code>USCS</code>, <code>CBR</code>, <code>Mr</code>) listos para modelar estabilidad de taludes.</p></div>
+            <button type="button" class="btn" onclick="window.GeoLabApp.download('slope-material')">Exportar Material Slope (.JSON)</button>
           </div>
           <div class="exp-card">
-            <div><span class="exp-tag">GEOLAB · JSON ABIERTO</span><h4>Respaldo Completo de Muestra</h4><p>Archivo estructurado <code>.geolab</code> con todos los ensayos crudos y resultados calculados para auditoría reproducible.</p></div>
+            <div><span class="exp-tag">GEOLAB · RESPALDO ABIERTO</span><h4>Respaldo Completo de Muestra</h4><p>Archivo estructurado <code>.geolab</code> con ensayos crudos, fotos, configuración de formato y resultados calculados.</p></div>
             <button type="button" class="btn" onclick="window.GeoLabApp.download('geolab')">Guardar .GEOLAB</button>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: ÓRDENES DE ENSAYO E IMPORTACIÓN .GEORDER DESDE LOGS -->
+      <section class="tab-pane" id="t6">
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>Órdenes de Ensayo de Laboratorio (INVIAS 2022 / ASTM)</span>
+              <select id="glOrdSel" style="width:200px;"></select>
+              <button type="button" class="btn btn-xs" id="btnGlNewOrd">+ Nueva Orden</button>
+              <label class="btn btn-xs btn-accent" style="cursor:pointer;">Importar .georder desde Logs <input type="file" id="inImportGeorder" accept=".json,.georder" style="display:none;" /></label>
+              <button type="button" class="btn btn-xs btn-primary" id="btnGlSaveOrd">Guardar</button>
+              <button type="button" class="btn btn-xs" id="btnGlDelOrd">Eliminar</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-primary" id="btnGlOrdPdf">Orden PDF</button>
+              <button type="button" class="btn btn-xs btn-accent" id="btnGlOrdXlsx">Orden Excel (.xlsx)</button>
+            </div>
+          </div>
+
+          <div class="form-grid-3" style="margin-bottom:8px;">
+            <div class="field"><label>Orden N°</label><input id="glOrdNum" /></div>
+            <div class="field">
+              <label>Tipo de Matriz</label>
+              <select id="glOrdType">
+                <option value="suelos">Suelos y Geotecnia (INV E-122 a E-154-22)</option>
+                <option value="pavimentos">Pavimentos y Materiales Granulares</option>
+              </select>
+            </div>
+            <div class="field"><label>Fecha Orden</label><input type="date" id="glOrdDate" /></div>
+            <div class="field"><label>Proyecto</label><input id="glOrdProj" /></div>
+            <div class="field"><label>Cliente</label><input id="glOrdCli" /></div>
+            <div class="field"><label>Solicitante</label><input id="glOrdReq" /></div>
+            <div class="field"><label>Laboratorio</label><input id="glOrdLab" /></div>
+            <div class="field"><label>Asignado a</label><input id="glOrdAsig" /></div>
+            <div class="field"><label>Fecha Entrega</label><input type="date" id="glOrdDeliv" /></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Matriz de Ensayos Solicitados</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="mono" id="glOrdCount" style="font-size:11px;color:var(--text-muted);">0 muestras · 0 ensayos</span>
+              <button type="button" class="btn btn-xs" id="btnGlAddRow">+ Agregar Muestra</button>
+            </div>
+          </div>
+          <div class="tbl-scroll" style="max-height:320px;">
+            <table class="tbl order-tbl" id="glOrdTbl">
+              <thead></thead>
+              <tbody></tbody>
+              <tfoot></tfoot>
+            </table>
+          </div>
+          <div class="field" style="margin-top:8px;"><label>Observaciones de la Orden</label><textarea id="glOrdNotes" rows="2"></textarea></div>
         </div>
       </section>
     </main>
 
     <footer class="statusbar">
-      <span id="sbLeft">GeoLab v1.1.0 · Laboratorio de Suelos y Pavimentos listo</span>
-      <span id="sbRight" class="mono">INV E / ASTM · Offline</span>
+      <span id="sbLeft">GeoLab v1.2.0 · Laboratorio de Suelos y Pavimentos listo</span>
+      <span id="sbRight" class="mono">INVIAS 2022 / ASTM · Offline</span>
     </footer>
   </div>
 
   <div class="modal-bg" id="helpModal">
     <div class="modal-box">
-      <div class="modal-top"><span>Manual Técnico F1 — Benchline GeoLab v1.1.0</span><button type="button" class="btn btn-xs" onclick="window.GeoLabHelp.close()">Cerrar</button></div>
+      <div class="modal-top"><span>Manual Técnico F1 — Benchline GeoLab v1.2.0</span><button type="button" class="btn btn-xs" onclick="window.GeoLabHelp.close()">Cerrar</button></div>
       <div class="help-body" id="helpBody"></div>
     </div>
   </div>

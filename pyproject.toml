@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geolab-studio"
-version = "1.1.0"
+version = "1.2.0"
 description = "GeoLab: Software de escritorio de código abierto para laboratorio de suelos, rocas y pavimentos (granulometría, Atterberg USCS/AASHTO, Proctor/CBR, corte directo, triaxial y consolidación 1D)."
 readme = "README.md"
 license = "MIT"

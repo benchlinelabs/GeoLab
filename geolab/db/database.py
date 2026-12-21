@@ -1,26 +1,122 @@
-"""Persistencia SQLite WAL y muestras de laboratorio geotécnico de referencia para GeoLab."""
+"""Persistencia SQLite WAL, configuración corporativa de informes, órdenes de ensayo y muestras de referencia para GeoLab v1.2.0."""
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from PIL import Image, ImageDraw
+
 from geolab.config import DEFAULT_DB_PATH
+
+DEFAULT_LAB_REPORT_CONFIG: dict[str, Any] = {
+    "template_style": "iso_17025",  # iso_17025 | sgi_invias | benchline_compact
+    "include_cover_letter": True,
+    "lab_name": "Benchline Laboratorio de Suelos, Rocas y Pavimentos",
+    "lab_accreditation": "Sistema de Gestión ISO/IEC 17025 · Control de Calidad Geotécnica",
+    "lab_address": "Bogotá D.C., Colombia",
+    "lab_contact": "laboratorio@benchline.org",
+    "client_name": "Consorcio Infraestructura Andina",
+    "client_address": "Bogotá D.C., Colombia",
+    "requested_by": "Ing. Geotecnista Residente",
+    "contract_code": "CTO-LAB-2026-014",
+    "report_number": "INF-LAB-2026-001",
+    "format_code": "LAB-PO10-FOR71",
+    "format_rev": "Rev. 02 · Vigencia 2026",
+    "date_received": "2026-10-20",
+    "date_start": "2026-10-21",
+    "date_end": "2026-10-24",
+    "date_issued": "2026-10-25",
+    "ambient_temp_c": "21.4 °C",
+    "ambient_rh_pct": "54 % HR",
+    "equipment_balance": "Balanza Digital 0.01 g (BAL-04 · Cal. Vigente)",
+    "equipment_oven": "Horno Convección 110 ± 5 °C (HOR-02)",
+    "equipment_sieves": "Juego Tamices ASTM E11 (TAM-01)",
+    "equipment_press": "Prensa CBR / Corte / Triaxial 50 kN (PRN-03)",
+    "operator_name": "Téc. Lab. C. Gómez",
+    "tech_reviewer_name": "Ing. L. Mendoza (Coord. Técnica)",
+    "qa_reviewer_name": "Ing. M. Paredes (Calidad)",
+    "director_name": "Ing. P. Perilla, MSc. (Director Lab.)",
+    "logo_lab_b64": "",
+    "logo_client_b64": "",
+    "sig_operator_b64": "",
+    "sig_reviewer_b64": "",
+    "sig_director_b64": "",
+    "observations": (
+        "1. Los resultados consignados corresponden exclusivamente a la muestra recibida y ensayada en laboratorio.\n"
+        "2. Todos los procedimientos se ejecutaron conforme a las normas INVIAS 2022 (INV E-22) y ASTM vigentes.\n"
+        "3. Las condiciones ambientales de temperatura y humedad relativa se verificaron antes y durante cada ensayo.\n"
+        "4. Prohibida la reproducción parcial de este informe sin autorización escrita del laboratorio emisor."
+    ),
+}
+
+
+def merge_lab_config(raw: dict[str, Any] | None) -> dict[str, Any]:
+    cfg = dict(DEFAULT_LAB_REPORT_CONFIG)
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if v is not None:
+                cfg[k] = v
+    return cfg
+
+
+def _make_specimen_photo_b64(code: str, stage: str, tone: tuple[int, int, int], fractured: bool = False) -> str:
+    """Genera fotografía técnica sintética de muestra/probeta para previsualización del registro fotográfico."""
+    w, h = 440, 290
+    img = Image.new("RGB", (w, h), (239, 242, 246))
+    draw = ImageDraw.Draw(img)
+    # Superficie de laboratorio / bandeja
+    draw.rectangle([16, 22, w - 16, h - 46], fill=(224, 228, 234), outline=(71, 85, 105), width=2)
+    r, g, b = tone
+    dark = (max(0, r - 48), max(0, g - 48), max(0, b - 48))
+    light = (min(255, r + 24), min(255, g + 24), min(255, b + 24))
+    # Probeta cilíndrica / bloque de suelo
+    cx, cy = w // 2, 134
+    rx, ry = 76, 64
+    draw.rectangle([cx - rx, cy - ry, cx + rx, cy + ry], fill=(r, g, b), outline=dark, width=2)
+    draw.ellipse([cx - rx, cy - ry - 12, cx + rx, cy - ry + 12], fill=light, outline=dark, width=2)
+    draw.ellipse([cx - rx, cy + ry - 12, cx + rx, cy + ry + 12], fill=(r, g, b), outline=dark, width=2)
+    if fractured:
+        # Plano de falla por corte
+        draw.line([(cx - rx + 6, cy - 28), (cx + rx - 6, cy + 32)], fill=(45, 32, 24), width=3)
+        draw.line([(cx - rx + 12, cy - 18), (cx + rx - 14, cy + 36)], fill=(65, 50, 40), width=2)
+    # Tarjeta identificadora de laboratorio
+    draw.rectangle([28, 36, 152, 92], fill=(255, 255, 255), outline=(30, 41, 59), width=1)
+    draw.text((36, 44), f"MUESTRA: {code}", fill=(20, 52, 82))
+    draw.text((36, 62), stage[:18], fill=(51, 65, 85))
+    # Escala inferior
+    draw.rectangle([16, h - 38, w - 16, h - 14], fill=(20, 38, 58))
+    for i in range(9):
+        x0 = 28 + i * 42
+        draw.rectangle([x0, h - 32, x0 + 20, h - 24], fill=(250, 250, 250) if i % 2 == 0 else (196, 146, 68))
+    draw.text((22, 5), f"{code} — {stage}", fill=(20, 32, 46))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 def bogota_clay_sample() -> dict[str, Any]:
-    """Arcilla lacustre de la Sabana de Bogotá (CH) con ensayo completo de caracterización, corte y consolidación."""
+    """Arcilla lacustre de la Sabana de Bogotá (CH) con caracterización completa, corte, triaxial y consolidación."""
     return {
         "name": "M-01 · Arcilla Lacustre Sabana de Bogotá (CH)",
-        "project_name": "Caracterización Geotécnica Bogotá D.C.",
-        "client": "Benchline Laboratorio de Suelos",
+        "project_name": "Caracterización Geotécnica Intercambiador Bogotá D.C.",
+        "client": "Consorcio Infraestructura Andina",
         "borehole": "P-01",
+        "lab_sample_code": "LAB-26-0142",
+        "ref_spt": "SH-01 (Tubo Shelby)",
+        "abscissa": "K0+180 · Pila 2",
+        "material_desc": "Arcilla gris plástica blanda a media con vetas orgánicas (Formación Sabana)",
         "depth_m": 6.5,
+        "depth_from_m": 6.0,
+        "depth_to_m": 6.6,
         "wn_pct": 54.2,
         "gs": 2.66,
-        "proctor_method": "Estándar (INV E-141)",
+        "proctor_method": "Estándar (INV E-141-22)",
         "sieves": [
             {"label": "No. 4", "mm": 4.75, "pct_pass": 100.0},
             {"label": "No. 10", "mm": 2.00, "pct_pass": 99.4},
@@ -80,6 +176,20 @@ def bogota_clay_sample() -> dict[str, Any]:
                 {"sigma_kpa": 50.0, "e": 1.13},
             ],
         },
+        "photos": [
+            {
+                "title": "Probeta inicial tallada (SH-01)",
+                "category": "Probeta Antes de Falla",
+                "caption": "Estado inicial antes de montaje en celda triaxial / corte directo",
+                "data_uri": _make_specimen_photo_b64("M-01", "Probeta Inicial", (142, 126, 108), fractured=False),
+            },
+            {
+                "title": "Probeta después de falla por corte",
+                "category": "Probeta Después de Falla",
+                "caption": "Plano de falla definido tras aplicación de esfuerzo desviador",
+                "data_uri": _make_specimen_photo_b64("M-01", "Despues de Falla", (134, 118, 100), fractured=True),
+            },
+        ],
     }
 
 
@@ -90,10 +200,16 @@ def invias_subbase_sample() -> dict[str, Any]:
         "project_name": "Control de Calidad Pavimentos — Corredor Vial",
         "client": "Concesión Vial Andina",
         "borehole": "Cantera Norte",
+        "lab_sample_code": "LAB-26-0148",
+        "ref_spt": "L-03 (Lona / Acopio)",
+        "abscissa": "K4+320 · Capa Subbase",
+        "material_desc": "Grava bien gradada con limo de trituración (Subbase Granular SBG-38)",
         "depth_m": 0.0,
+        "depth_from_m": 0.0,
+        "depth_to_m": 0.35,
         "wn_pct": 5.8,
         "gs": 2.71,
-        "proctor_method": "Modificado (INV E-142)",
+        "proctor_method": "Modificado (INV E-142-22)",
         "sieves": [
             {"label": '2"', "mm": 50.0, "pct_pass": 100.0},
             {"label": '1"', "mm": 25.0, "pct_pass": 84.0},
@@ -142,6 +258,14 @@ def invias_subbase_sample() -> dict[str, Any]:
             ],
             "unloads": [{"sigma_kpa": 400.0, "e": 0.36}, {"sigma_kpa": 50.0, "e": 0.37}],
         },
+        "photos": [
+            {
+                "title": "Material granular en recepción (SBG-38)",
+                "category": "Muestra Inicial",
+                "caption": "Agregado granular cuarteado previo a tamizado y Proctor Modificado",
+                "data_uri": _make_specimen_photo_b64("M-02", "Subbase Granular", (152, 158, 166), fractured=False),
+            },
+        ],
     }
 
 
@@ -152,10 +276,16 @@ def residual_silt_sample() -> dict[str, Any]:
         "project_name": "Estabilidad de Laderas Eje Cafetero",
         "client": "Estudios Geotécnicos Cordillera",
         "borehole": "AP-04",
+        "lab_sample_code": "LAB-26-0155",
+        "ref_spt": "BL-02 (Bloque Inalterado)",
+        "abscissa": "K12+640 · Talud Izquierdo",
+        "material_desc": "Limo arenoso pardo amarillento de origen volcánico residual",
         "depth_m": 2.4,
+        "depth_from_m": 2.2,
+        "depth_to_m": 2.6,
         "wn_pct": 29.5,
         "gs": 2.67,
-        "proctor_method": "Estándar (INV E-141)",
+        "proctor_method": "Estándar (INV E-141-22)",
         "sieves": [
             {"label": "No. 4", "mm": 4.75, "pct_pass": 98.0},
             {"label": "No. 10", "mm": 2.00, "pct_pass": 92.5},
@@ -207,6 +337,14 @@ def residual_silt_sample() -> dict[str, Any]:
             ],
             "unloads": [{"sigma_kpa": 400.0, "e": 0.67}, {"sigma_kpa": 50.0, "e": 0.71}],
         },
+        "photos": [
+            {
+                "title": "Bloque inalterado AP-04 (2.4 m)",
+                "category": "Muestra Inicial",
+                "caption": "Limo residual volcánico previo a tallado de probetas de corte directo",
+                "data_uri": _make_specimen_photo_b64("M-03", "Bloque Inalterado", (174, 146, 108), fractured=False),
+            },
+        ],
     }
 
 
@@ -226,6 +364,26 @@ class GeoLabDatabase:
             self.save_sample(bogota_clay_sample())
             self.save_sample(invias_subbase_sample())
             self.save_sample(residual_silt_sample())
+        if len(self.list_orders()) == 0:
+            self.save_order({
+                "order_number": "OE-LAB-2026-001",
+                "order_type": "suelos",
+                "order_date": "2026-10-20",
+                "project_name": "Caracterización Geotécnica Intercambiador Bogotá D.C.",
+                "client": "Consorcio Infraestructura Andina",
+                "requester": "Ing. Geotecnista Residente",
+                "lab_name": DEFAULT_LAB_REPORT_CONFIG["lab_name"],
+                "assigned_to": "Coord. Laboratorio Suelos",
+                "date_assigned": "2026-10-20",
+                "date_delivery": "2026-10-26",
+                "contract_ref": "CTO-LAB-2026-014",
+                "notes": "1. Aplicar normativa INVIAS 2022 y ASTM vigente.\n2. Registrar fotografías de falla en corte directo y triaxial.",
+                "items": [
+                    {"borehole": "P-01", "sample_code": "M-01", "sample_type": "SH", "depth_from_m": 6.0, "depth_to_m": 6.6, "uscs": "CH", "tests": {"w_nat": True, "gran_lav": True, "atterberg": True, "corte_dir": True, "triaxial": True, "consolidacion": True}},
+                    {"borehole": "Cantera", "sample_code": "M-02", "sample_type": "L", "depth_from_m": 0.0, "depth_to_m": 0.35, "uscs": "GW-GM", "tests": {"w_nat": True, "gran_lav": True, "atterberg": True, "proctor_mod": True, "cbr": True}},
+                    {"borehole": "AP-04", "sample_code": "M-03", "sample_type": "BL", "depth_from_m": 2.2, "depth_to_m": 2.6, "uscs": "ML", "tests": {"w_nat": True, "gran_lav": True, "atterberg": True, "corte_dir": True}},
+                ],
+            })
 
     def _conn(self) -> sqlite3.Connection:
         con = sqlite3.connect(self.db_path)
@@ -235,16 +393,46 @@ class GeoLabDatabase:
     def _init_schema(self) -> None:
         with self._conn() as con:
             con.execute("PRAGMA journal_mode=WAL;")
-            con.execute(
+            con.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS lab_samples (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     name TEXT NOT NULL,
                     payload_json TEXT NOT NULL,
                     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-                )
+                );
+                CREATE TABLE IF NOT EXISTS lab_settings (
+                    key TEXT PRIMARY KEY,
+                    value_json TEXT NOT NULL,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS lab_orders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    order_number TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
                 """
             )
+
+    def get_report_config(self) -> dict[str, Any]:
+        with self._conn() as con:
+            row = con.execute("SELECT value_json FROM lab_settings WHERE key='report_config'").fetchone()
+            raw = json.loads(row["value_json"]) if row else {}
+            return merge_lab_config(raw)
+
+    def save_report_config(self, cfg_update: dict[str, Any]) -> dict[str, Any]:
+        merged = merge_lab_config({**self.get_report_config(), **(cfg_update or {})})
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self._conn() as con:
+            con.execute(
+                """
+                INSERT INTO lab_settings (key, value_json, updated_at) VALUES ('report_config', ?, ?)
+                ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at
+                """,
+                (json.dumps(merged, ensure_ascii=False), now),
+            )
+        return merged
 
     def count_samples(self) -> int:
         with self._conn() as con:
@@ -262,6 +450,7 @@ class GeoLabDatabase:
                 return None
             data = json.loads(row["payload_json"])
             data["id"] = int(row["id"])
+            data.setdefault("photos", [])
             return data
 
     def save_sample(self, data: dict[str, Any], sid: int | None = None) -> int:
@@ -283,4 +472,49 @@ class GeoLabDatabase:
     def delete_sample(self, sid: int) -> bool:
         with self._conn() as con:
             cur = con.execute("DELETE FROM lab_samples WHERE id = ?", (sid,))
+            return cur.rowcount > 0
+
+    # --- Órdenes de Ensayo ---
+
+    def list_orders(self) -> list[dict[str, Any]]:
+        with self._conn() as con:
+            rows = con.execute("SELECT id, order_number, payload_json, updated_at FROM lab_orders ORDER BY id DESC").fetchall()
+            out = []
+            for r in rows:
+                d = json.loads(r["payload_json"])
+                d["id"] = int(r["id"])
+                d["updated_at"] = r["updated_at"]
+                out.append(d)
+            return out
+
+    def get_order(self, oid: int) -> dict[str, Any] | None:
+        with self._conn() as con:
+            r = con.execute("SELECT id, payload_json, updated_at FROM lab_orders WHERE id = ?", (oid,)).fetchone()
+            if not r:
+                return None
+            d = json.loads(r["payload_json"])
+            d["id"] = int(r["id"])
+            d["updated_at"] = r["updated_at"]
+            return d
+
+    def save_order(self, data: dict[str, Any], oid: int | None = None) -> int:
+        clean = dict(data)
+        oid_use = oid if oid is not None else clean.get("id")
+        clean.pop("id", None)
+        num = str(clean.get("order_number") or "OE-LAB-001")
+        blob = json.dumps(clean, ensure_ascii=False)
+        with self._conn() as con:
+            if oid_use is not None:
+                cur = con.execute(
+                    "UPDATE lab_orders SET order_number=?, payload_json=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (num, blob, int(oid_use)),
+                )
+                if cur.rowcount > 0:
+                    return int(oid_use)
+            cur = con.execute("INSERT INTO lab_orders (order_number, payload_json) VALUES (?, ?)", (num, blob))
+            return int(cur.lastrowid)
+
+    def delete_order(self, oid: int) -> bool:
+        with self._conn() as con:
+            cur = con.execute("DELETE FROM lab_orders WHERE id = ?", (oid,))
             return cur.rowcount > 0
