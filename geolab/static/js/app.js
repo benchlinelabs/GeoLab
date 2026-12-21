@@ -307,8 +307,43 @@ window.GeoLabApp = (() => {
       });
     }
 
+    updateSettlement1D(con);
+
     el("sbLeft").textContent = `${state.sample.name} · ${cl.uscs} / ${cl.aashto} · c'=${ds.c_kpa} kPa, φ'=${ds.phi_deg}°`;
     el("sbRight").textContent = `CBR 95% = ${cbr.cbr_95_pct}% | Cc = ${con.cc}`;
+  }
+
+  function updateSettlement1D(con) {
+    const box = el("setResultBox");
+    const badge = el("setStateBadge");
+    if (!box || !con) return;
+    const H = Math.max(0.1, Number(el("inSetH")?.value) || 4.0);
+    const dSig = Math.max(0.1, Number(el("inSetDsig")?.value) || 80.0);
+    const drainDiv = Number(el("selSetDrain")?.value) || 2;
+    const s0 = Math.max(1.0, Number(con.sigma_v0_kpa || state.sample?.sigma_v0_kpa || 60.0));
+    const sp = Math.max(s0, Number(con.sigma_p_kpa || s0));
+    const sf = s0 + dSig;
+    const e0 = Number((con.loads && con.loads[0] && con.loads[0].e) || 1.15);
+    const cc = Number(con.cc || 0.3);
+    const cr = Number(con.cr || 0.06);
+    let dh_m = 0;
+    let mode = "";
+    if (s0 >= sp * 0.98) {
+      dh_m = (cc * H / (1 + e0)) * Math.log10(sf / s0);
+      mode = "Normalmente Consolidado (NC)";
+    } else if (sf <= sp) {
+      dh_m = (cr * H / (1 + e0)) * Math.log10(sf / s0);
+      mode = "Sobreconsolidado (σ'v0 + Δσ ≤ σ'p)";
+    } else {
+      dh_m = (cr * H / (1 + e0)) * Math.log10(sp / s0) + (cc * H / (1 + e0)) * Math.log10(sf / sp);
+      mode = "Transición OC → NC (cruza σ'p)";
+    }
+    const dh_cm = dh_m * 100.0;
+    const cv_cm2_min = Math.max(1e-4, Number(con.cv_cm2_s || 0.0005) * 60.0);
+    const hdr_cm = (H * 100.0) / drainDiv;
+    const t90_days = (0.848 * hdr_cm * hdr_cm) / (cv_cm2_min * 1440.0);
+    if (badge) badge.textContent = mode;
+    box.innerHTML = `<strong>ΔH primario = ${dh_cm.toFixed(2)} cm</strong> (${(dh_cm * 10).toFixed(1)} mm) · σ'vf = ${sf.toFixed(1)} kPa (σ'p = ${sp.toFixed(1)} kPa) · <strong>t<sub>90</sub> ≈ ${t90_days.toFixed(0)} días</strong> (${(t90_days / 30.4).toFixed(1)} meses)`;
   }
 
   async function runAnalyze() {
@@ -365,6 +400,10 @@ window.GeoLabApp = (() => {
     el("btnAddSieve").onclick = () => { collectInputs(); state.sample.sieves.push({ label: "Tamiz", mm: 0.25, pct_pass: 50 }); fillTables(); };
     el("btnAddProctor").onclick = () => { collectInputs(); state.sample.proctor_points.push({ w_pct: 15, gamma_d_kn_m3: 17.5 }); fillTables(); };
     el("btnAddDs").onclick = () => { collectInputs(); state.sample.direct_shear.push({ sigma_n_kpa: 300, tau_peak_kpa: 115 }); fillTables(); };
+    ["inSetH", "inSetDsig", "selSetDrain"].forEach((id) => {
+      if (el(id)) el(id).addEventListener("input", () => { if (state.res && state.res.consolidation) updateSettlement1D(state.res.consolidation); });
+      if (el(id)) el(id).addEventListener("change", () => { if (state.res && state.res.consolidation) updateSettlement1D(state.res.consolidation); });
+    });
     document.body.addEventListener("click", (e) => {
       const dSv = e.target.closest("[data-del-sv]");
       if (dSv && state.sample.sieves.length > 2) { collectInputs(); state.sample.sieves.splice(Number(dSv.dataset.delSv), 1); fillTables(); }
