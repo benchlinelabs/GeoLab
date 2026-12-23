@@ -1,9 +1,10 @@
-"""Exportadores corporativos de Benchline GeoLab v1.2.0:
+"""Exportadores corporativos de Benchline GeoLab v1.3.0:
 - 3 estilos seleccionables para PDF y Excel (.xlsx):
   1. iso_17025: Informe Corporativo Acreditado ISO/IEC 17025 (Carta de entrega opcional + hojas por ensayo + fotos + 4 firmas).
   2. sgi_invias: Formato SGI Consultoría INVIAS / Pavimentos (Encabezado SGI + tabla de equipos + tablas/gráficas + fotos + firmas).
   3. benchline_compact: Resumen Ejecutivo Benchline (panel 4 gráficas 240 DPI + logos + fotos + firmas).
-- Normativa actualizada INVIAS 2022 (INV E-22) y ASTM vigentes.
+- Cuadro Resumen General de Resultados de Laboratorio multi-muestra (PDF Carta Apaisada + Excel formulado con promedios/mín/máx).
+- Normativa actualizada INVIAS 2022 (INV E-22) y ASTM vigentes (incluye Compresión Inconfinada INV E-152-22 y Relaciones de Fases).
 - Puente de material hacia Benchline Slope.
 """
 
@@ -328,7 +329,7 @@ def _draw_iso_footer(pdf: FPDF, cfg: dict[str, Any]) -> None:
     pdf.cell(
         pw,
         3.5,
-        _pdf_safe(f"{cfg.get('lab_name', '')} | {cfg.get('lab_address', '')} | {cfg.get('lab_contact', '')} | Informe emitido por Benchline GeoLab v1.2.0"),
+        _pdf_safe(f"{cfg.get('lab_name', '')} | {cfg.get('lab_address', '')} | {cfg.get('lab_contact', '')} | Informe emitido por Benchline GeoLab v1.3.0"),
         align="C",
     )
     pdf.set_text_color(17, 24, 39)
@@ -484,24 +485,32 @@ def _build_iso17025_pdf(sample: dict[str, Any], res: dict[str, Any], cfg: dict[s
         pdf.ln()
         pdf.set_text_color(17, 24, 39)
         pdf.set_font("Helvetica", "", 7.6)
+        ph = res.get("phases") or {}
+        ucs = res.get("ucs") or {}
+        ucs_str = (
+            f"qu = {ucs['qu_kpa']} kPa | Su = {ucs['su_kpa']} kPa | E50 = {ucs['e50_mpa']} MPa ({ucs['consistency']})"
+            if ucs.get("has_data")
+            else "No aplica / Suelo granular"
+        )
         cover_rows = [
-            ("1", "Humedad Natural y Gravedad Especifica", "INV E-122/128-22", f"wn = {sample.get('wn_pct', '-')}%  |  Gs = {sample.get('gs', 2.67)}"),
+            ("1", "Humedad, Gs y Relaciones de Fases", "INV E-122/128/733-22", f"wn={sample.get('wn_pct','-')}% | Gs={sample.get('gs',2.67)} | gd={ph.get('gamma_d_kn_m3','-')} kN/m3 | e0={ph.get('void_ratio_e','-')} | Sr={ph.get('saturation_sr_pct','-')}%"),
             ("2", "Granulometria y Lavado Tamiz #200", "INV E-123/214-22 · D6913", f"Grava {cl['gravel_pct']}% | Arena {cl['sand_pct']}% | Finos {cl['fines_pct']}%"),
             ("3", "Limites de Atterberg (LL, LP, IP)", "INV E-125/126-22 · D4318", f"LL = {att['ll_pct']}% | LP = {att['pl_pct']}% | IP = {att['pi_pct']}% | IL = {att['liquidity_index']}"),
             ("4", "Clasificacion USCS / AASHTO", "ASTM D2487 · M 145", f"{cl['uscs']} ({cl['uscs_name'][:28]}) | {cl['aashto']}"),
             ("5", "Compactacion Proctor (w_opt / gamma_d)", "INV E-141/142-22 · D1557", f"w_opt = {pr['w_opt_pct']}%  |  gamma_d_max = {pr['gamma_d_max_kn_m3']} kN/m3"),
             ("6", "Relacion de Soporte CBR y Modulo Mr", "INV E-148-22 · D1883-21", f"CBR 95% = {cbr['cbr_95_pct']}% | CBR 98% = {cbr['cbr_98_pct']}% | Mr = {cbr['mr_95_mpa']} MPa"),
-            ("7", "Corte Directo (Mohr-Coulomb)", "INV E-154-22 · D3080-11", f"c' = {ds['c_kpa']} kPa  |  phi' = {ds['phi_deg']} deg  (R2 = {ds['r2']})"),
-            ("8", f"Compresion Triaxial ({tx['test_type']})", "INV E-153-22 · D4767-20", f"c' = {tx['c_eff_kpa']} kPa  |  phi' = {tx['phi_eff_deg']} deg"),
-            ("9", "Consolidacion Unidimensional 1D", "INV E-151-22 · D2435-20", f"Cc = {con['cc']} | Cr = {con['cr']} | sigma'p = {con['sigma_p_kpa']} kPa | OCR = {con['ocr']}"),
+            ("7", "Compresion Inconfinada (qu / Su / E50)", "INV E-152-22 · D2166-16", ucs_str),
+            ("8", "Corte Directo (Mohr-Coulomb)", "INV E-154-22 · D3080-11", f"c' = {ds['c_kpa']} kPa  |  phi' = {ds['phi_deg']} deg  (R2 = {ds['r2']})"),
+            ("9", f"Compresion Triaxial ({tx['test_type']})", "INV E-153-22 · D4767-20", f"c' = {tx['c_eff_kpa']} kPa  |  phi' = {tx['phi_eff_deg']} deg"),
+            ("10", "Consolidacion Unidimensional 1D", "INV E-151-22 · D2435-20", f"Cc = {con['cc']} | Cr = {con['cr']} | sigma'p = {con['sigma_p_kpa']} kPa | OCR = {con['ocr']}"),
         ]
         for idx_r, (it, ens, nrm, val) in enumerate(cover_rows):
             fill = idx_r % 2 == 1
             pdf.set_fill_color(248, 250, 252) if fill else pdf.set_fill_color(255, 255, 255)
-            pdf.cell(12, 5.8, it, border=1, align="C", fill=fill)
-            pdf.cell(58, 5.8, _pdf_safe(ens), border=1, fill=fill)
-            pdf.cell(42, 5.8, _pdf_safe(nrm), border=1, align="C", fill=fill)
-            pdf.cell(pw - 112, 5.8, _pdf_safe(val), border=1, fill=fill, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            pdf.cell(12, 5.4, it, border=1, align="C", fill=fill)
+            pdf.cell(58, 5.4, _pdf_safe(ens), border=1, fill=fill)
+            pdf.cell(42, 5.4, _pdf_safe(nrm), border=1, align="C", fill=fill)
+            pdf.cell(pw - 112, 5.4, _pdf_safe(val), border=1, fill=fill, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
         # Equipos empleados
         pdf.ln(4)
@@ -829,20 +838,24 @@ def _build_sgi_invias_pdf(sample: dict[str, Any], res: dict[str, Any], cfg: dict
     pdf.cell(pw, 5.0, "RESUMEN INTEGRAL DE PARAMETROS NORMATIVOS (INVIAS 2022 / ASTM)", border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.set_text_color(17, 24, 39)
     pdf.set_font("Helvetica", "", 7.1)
+    ph = res.get("phases") or {}
+    ucs = res.get("ucs") or {}
+    ucs_line = f"qu={ucs['qu_kpa']} kPa | Su={ucs['su_kpa']} kPa | E50={ucs['e50_mpa']} MPa ({ucs['consistency']})" if ucs.get("has_data") else "No aplica / Granular"
     sgi_rows = [
         ("Clasificacion USCS / AASHTO (D2487 / M145)", f"{cl['uscs']} ({cl['uscs_name'][:32]})  |  {cl['aashto']}"),
-        ("Granulometria y Lavado #200 (INV E-123/214-22)", f"Grava {cl['gravel_pct']}%  |  Arena {cl['sand_pct']}%  |  Finos {cl['fines_pct']}%"),
-        ("Limites de Consistencia (INV E-125/126-22)", f"LL = {att['ll_pct']}%  |  LP = {att['pl_pct']}%  |  IP = {att['pi_pct']}%  |  wn = {sample.get('wn_pct', '-')}%"),
+        ("Fases y Granulometria (INV E-122/123/128-22)", f"wn={sample.get('wn_pct','-')}% | gd={ph.get('gamma_d_kn_m3','-')} kN/m3 | e0={ph.get('void_ratio_e','-')} | Finos {cl['fines_pct']}%"),
+        ("Limites de Consistencia (INV E-125/126-22)", f"LL = {att['ll_pct']}%  |  LP = {att['pl_pct']}%  |  IP = {att['pi_pct']}%  |  IL = {att['liquidity_index']}"),
         ("Proctor y CBR (INV E-141/142/148-22)", f"w_opt = {pr['w_opt_pct']}% | yd_max = {pr['gamma_d_max_kn_m3']} kN/m3 | CBR95 = {cbr['cbr_95_pct']}% | Mr = {cbr['mr_95_mpa']} MPa"),
+        ("Compresion Inconfinada (INV E-152-22 / D2166)", ucs_line),
         ("Corte Directo y Triaxial (INV E-154/153-22)", f"CD: c'={ds['c_kpa']} kPa, phi'={ds['phi_deg']} deg | TX {tx['test_type']}: c'={tx['c_eff_kpa']} kPa, phi'={tx['phi_eff_deg']} deg"),
         ("Consolidacion 1D (INV E-151-22)", f"Cc = {con['cc']}  |  Cr = {con['cr']}  |  sigma'p = {con['sigma_p_kpa']} kPa  |  OCR = {con['ocr']}"),
     ]
     for lbl, val in sgi_rows:
         pdf.set_x(m)
-        pdf.set_font("Helvetica", "B", 6.9)
-        pdf.cell(72, 4.9, _pdf_safe(lbl), border=1)
-        pdf.set_font("Helvetica", "", 7.0)
-        pdf.cell(pw - 72, 4.9, _pdf_safe(val), border=1, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.set_font("Helvetica", "B", 6.8)
+        pdf.cell(72, 4.4, _pdf_safe(lbl), border=1)
+        pdf.set_font("Helvetica", "", 6.9)
+        pdf.cell(pw - 72, 4.4, _pdf_safe(val), border=1, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     _draw_iso_footer(pdf, cfg)
 
     # Página 2: Tablas detalladas + Registro Fotográfico + Firmas SGI
@@ -1098,13 +1111,17 @@ def build_lab_xlsx(
     ws.row_dimensions[r].height = 20
     r += 1
 
+    ph = res.get("phases") or {}
+    ucs = res.get("ucs") or {}
+    ucs_txt = f"qu = {ucs['qu_kpa']} kPa | Su = {ucs['su_kpa']} kPa | E50 = {ucs['e50_mpa']} MPa ({ucs['consistency']})" if ucs.get("has_data") else "No ensayado / Granular"
     summary_rows = [
-        ("Humedad Natural / Gs", f"wn = {sample.get('wn_pct', '-')}%  |  Gs = {sample.get('gs', 2.67)}", "INV E-122/128-22 · ASTM D2216/D854"),
+        ("Humedad, Gs y Fases", f"wn={sample.get('wn_pct','-')}% | Gs={sample.get('gs',2.67)} | γnat={ph.get('gamma_nat_kn_m3','-')} | γd={ph.get('gamma_d_kn_m3','-')} | e0={ph.get('void_ratio_e','-')} | Sr={ph.get('saturation_sr_pct','-')}%", "INV E-122/128/733-22"),
         ("Clasificación USCS (SUCS)", f"{cl['uscs']} — {cl['uscs_name']}", "ASTM D2487-17e1"),
         ("Clasificación AASHTO", f"{cl['aashto']} | Grava {cl['gravel_pct']}% · Arena {cl['sand_pct']}% · Finos {cl['fines_pct']}%", "AASHTO M 145-91(2021) · INV E-123/214-22"),
         ("Límites Atterberg (LL / LP / IP)", f"LL = {att['ll_pct']}% | LP = {att['pl_pct']}% | IP = {att['pi_pct']}% | IL = {att['liquidity_index']}", "INV E-125/126-22 · ASTM D4318-17e1"),
         ("Compactación Proctor", f"w_opt = {pr['w_opt_pct']}% | γd_max = {pr['gamma_d_max_kn_m3']} kN/m³ ({pr['rho_d_max_g_cm3']} g/cm³)", f"{pr['method']} · ASTM D698/D1557"),
         ("CBR y Módulo Resiliente", f"CBR 95% = {cbr['cbr_95_pct']}% | CBR 98% = {cbr['cbr_98_pct']}% | Mr (95%) = {cbr['mr_95_mpa']} MPa", "INV E-148-22 · ASTM D1883-21"),
+        ("Compresión Inconfinada (UCS)", ucs_txt, "INV E-152-22 · ASTM D2166-16"),
         ("Corte Directo Mohr-Coulomb", f"c' = {ds['c_kpa']} kPa | φ' = {ds['phi_deg']}° (R² = {ds['r2']})", "INV E-154-22 · ASTM D3080-11"),
         (f"Triaxial ({tx['test_type']})", f"c' = {tx['c_eff_kpa']} kPa | φ' = {tx['phi_eff_deg']}° (R² = {tx['r2']})", "INV E-153-22 · ASTM D4767-20"),
         ("Consolidación 1D", f"Cc = {con['cc']} | Cr = {con['cr']} | σ'p = {con['sigma_p_kpa']} kPa | OCR = {con['ocr']}", "INV E-151-22 · ASTM D2435-20"),
@@ -1211,6 +1228,367 @@ def build_lab_xlsx(
         ws5.append([p["sigma_kpa"], p["e"], f"=LOG10(A{idx})"])
     _style_data_sheet(ws5, 3)
 
+    if ucs.get("has_data") and ucs.get("points"):
+        ws6 = wb.create_sheet("Compresion_Inconfinada")
+        ws6.append(["Deformación Axial ε (%)", "Esfuerzo Axial σ (kPa)", "Relación σ/qu (%)"])
+        n_u = len(ucs["points"])
+        for idx, p in enumerate(ucs["points"], start=2):
+            ws6.append([p["strain_pct"], p["stress_kpa"], f"=IF(MAX($B$2:$B${n_u+1})>0,B{idx}/MAX($B$2:$B${n_u+1})*100,0)"])
+        _style_data_sheet(ws6, 3)
+
+    bio = io.BytesIO()
+    wb.save(bio)
+    return bio.getvalue()
+
+
+# ==============================================================================
+# CUADRO RESUMEN GENERAL DE RESULTADOS DE LABORATORIO (MULTI-MUESTRA PDF + XLSX)
+# ==============================================================================
+
+def build_campaign_summary_pdf(
+    samples: list[dict[str, Any]],
+    results_map: dict[int, dict[str, Any]],
+    report_config: dict[str, Any] | None = None,
+) -> bytes:
+    """Genera el Cuadro Resumen General de Resultados de Laboratorio (Carta Apaisada) consolidando todas las muestras."""
+    cfg = merge_lab_config(report_config)
+    pdf = FPDF(orientation="L", unit="mm", format="Letter")
+    pdf.set_auto_page_break(auto=True, margin=12)
+    pdf.add_page()
+    m = 9.0
+    pw = 279.4 - 2 * m  # 261.4 mm
+
+    # Encabezado corporativo 3 bloques
+    y = m
+    h_hdr = 20.0
+    w_l, w_r = 42.0, 50.0
+    w_c = pw - w_l - w_r
+    pdf.set_draw_color(30, 41, 59)
+    pdf.set_line_width(0.28)
+    pdf.rect(m, y, w_l, h_hdr)
+    if not place_pdf_image_fit(pdf, cfg.get("logo_lab_b64"), m + 2, y + 1.5, w_l - 4, h_hdr - 3):
+        pdf.set_xy(m + 2, y + 5.5)
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(20, 52, 82)
+        pdf.multi_cell(w_l - 4, 3.6, _pdf_safe(cfg.get("lab_name", "BENCHLINE GEOLAB")[:34]), align="C")
+
+    pdf.set_fill_color(20, 52, 82)
+    pdf.rect(m + w_l, y, w_c, 7.6, style="FD")
+    pdf.set_xy(m + w_l + 1, y + 1.5)
+    pdf.set_font("Helvetica", "B", 9.6)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(w_c - 2, 4.8, "CUADRO RESUMEN GENERAL DE RESULTADOS DE LABORATORIO", align="C")
+
+    pdf.rect(m + w_l, y + 7.6, w_c, h_hdr - 7.6)
+    pdf.set_xy(m + w_l + 1, y + 8.6)
+    pdf.set_font("Helvetica", "B", 7.6)
+    pdf.set_text_color(20, 32, 46)
+    pdf.cell(w_c - 2, 4.2, _pdf_safe(cfg.get("lab_name", "")), align="C", new_x=XPos.LEFT, new_y=YPos.NEXT)
+    pdf.set_x(m + w_l + 1)
+    pdf.set_font("Helvetica", "I", 6.8)
+    pdf.set_text_color(71, 85, 105)
+    pdf.cell(w_c - 2, 3.8, "Normativa: INVIAS 2022 (INV E-122 a E-154-22) y ASTM Vigentes | Caracterizacion, Compactacion, Resistencia y Consolidacion", align="C")
+
+    xr = m + w_l + w_c
+    pdf.rect(xr, y, w_r, h_hdr)
+    has_cl = place_pdf_image_fit(pdf, cfg.get("logo_client_b64"), xr + 2, y + 1.0, w_r - 4, 8.5)
+    pdf.set_text_color(17, 24, 39)
+    pdf.set_xy(xr + 1.5, y + (10.0 if has_cl else 2.5))
+    pdf.set_font("Helvetica", "B", 6.8)
+    pdf.cell(w_r - 3, 3.4, _pdf_safe(f"INFORME: {cfg.get('report_number', 'INF-LAB-001')}"), align="C", new_x=XPos.LEFT, new_y=YPos.NEXT)
+    pdf.set_x(xr + 1.5)
+    pdf.set_font("Helvetica", "", 6.4)
+    pdf.cell(w_r - 3, 3.2, _pdf_safe(f"{cfg.get('format_code', '')} | {cfg.get('date_issued', '')}"), align="C", new_x=XPos.LEFT, new_y=YPos.NEXT)
+    if not has_cl:
+        pdf.set_x(xr + 1.5)
+        pdf.cell(w_r - 3, 3.2, _pdf_safe(f"Muestras consolidadas: {len(samples)}"), align="C")
+
+    y += h_hdr
+    first_proj = (samples[0].get("project_name") if samples else "") or cfg.get("contract_code", "")
+    pdf.set_fill_color(241, 245, 249)
+    pdf.set_xy(m, y)
+    pdf.set_font("Helvetica", "B", 7.0)
+    pdf.cell(24, 5.0, "PROYECTO:", border=1, fill=True)
+    pdf.set_font("Helvetica", "", 7.0)
+    pdf.cell(108, 5.0, _pdf_safe(str(first_proj)[:68]), border=1)
+    pdf.set_font("Helvetica", "B", 7.0)
+    pdf.cell(22, 5.0, "CLIENTE:", border=1, fill=True)
+    pdf.set_font("Helvetica", "", 7.0)
+    pdf.cell(60, 5.0, _pdf_safe(str(cfg.get("client_name", ""))[:36]), border=1)
+    pdf.set_font("Helvetica", "B", 7.0)
+    pdf.cell(20, 5.0, "CONTRATO:", border=1, fill=True)
+    pdf.set_font("Helvetica", "", 7.0)
+    pdf.cell(pw - 234, 5.0, _pdf_safe(str(cfg.get("contract_code", ""))[:18]), border=1)
+    y += 7.5
+
+    # Tabla Maestra Consolidada (suma exacta = 261.4 mm)
+    cols = [
+        ("Muestra / Cod.", 30.0, "L"),
+        ("Sondeo", 17.0, "C"),
+        ("Prof\n(m)", 11.4, "R"),
+        ("wn\n(%)", 11.0, "R"),
+        ("g_nat\nkN/m3", 12.0, "R"),
+        ("e0 /\nSr%", 16.0, "C"),
+        ("Finos\n#200%", 12.0, "R"),
+        ("LL / LP /\nIP (%)", 19.0, "C"),
+        ("USCS", 13.0, "C"),
+        ("AASHTO", 18.0, "C"),
+        ("w_opt /\ngd max", 19.0, "C"),
+        ("CBR 95\n(%)", 13.0, "R"),
+        ("qu / Su\n(kPa)", 19.0, "C"),
+        ("c' / phi'\n(CD)", 21.0, "C"),
+        ("Cc / OCR", 18.0, "C"),
+        ("Estado / Cons.", 22.0, "C"),
+    ]
+    pdf.set_fill_color(20, 52, 82)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 6.2)
+    cx = m
+    h_th = 9.5
+    for lbl, cw, _ in cols:
+        pdf.rect(cx, y, cw, h_th, style="FD")
+        pdf.set_xy(cx + 0.3, y + (2.8 if "\n" not in lbl else 1.4))
+        pdf.multi_cell(cw - 0.6, 3.2, _pdf_safe(lbl), align="C")
+        cx += cw
+    y += h_th
+
+    pdf.set_text_color(17, 24, 39)
+    pdf.set_font("Helvetica", "", 6.4)
+    wns, fins, cbrs, cs, phis = [], [], [], [], []
+    for idx_s, s in enumerate(samples):
+        r = results_map.get(s.get("id", idx_s), {})
+        cl = r.get("classification") or {}
+        att = cl.get("atterberg") or {}
+        pr = r.get("proctor") or {}
+        cbr = r.get("cbr") or {}
+        ds = r.get("direct_shear") or {}
+        con = r.get("consolidation") or {}
+        ucs = r.get("ucs") or {}
+        ph = r.get("phases") or {}
+
+        wn = float(s.get("wn_pct") or 0)
+        wns.append(wn)
+        fins.append(float(cl.get("fines_pct") or 0))
+        cbrs.append(float(cbr.get("cbr_95_pct") or 0))
+        cs.append(float(ds.get("c_kpa") or 0))
+        phis.append(float(ds.get("phi_deg") or 0))
+
+        fill = idx_s % 2 == 1
+        pdf.set_fill_color(248, 250, 252) if fill else pdf.set_fill_color(255, 255, 255)
+        short_nm = str(s.get("name", "")).split("·")[0].strip()[:10]
+        code_lbl = f"{str(s.get('lab_sample_code') or '').strip()} ({short_nm})".strip()
+        state_lbl = str(ucs.get("consistency") if ucs.get("has_data") else cl.get("subgrade_rating", "-"))
+        if len(state_lbl) > 14:
+            state_lbl = state_lbl.split()[0]
+        vals = [
+            code_lbl[:22],
+            str(s.get("borehole") or "-")[:11],
+            f"{float(s.get('depth_m') or 0):.1f}",
+            f"{wn:.1f}",
+            f"{ph.get('gamma_nat_kn_m3', '-')}",
+            f"{ph.get('void_ratio_e', '-')}/{ph.get('saturation_sr_pct', '-')}%",
+            f"{cl.get('fines_pct', '-')}",
+            f"{att.get('ll_pct', '-')}/{att.get('pl_pct', '-')}/{att.get('pi_pct', '-')}",
+            str(cl.get("uscs") or "-"),
+            str(cl.get("aashto") or "-")[:11],
+            f"{pr.get('w_opt_pct', '-')}%/{pr.get('gamma_d_max_kn_m3', '-')}",
+            f"{cbr.get('cbr_95_pct', '-')}",
+            f"{ucs['qu_kpa']}/{ucs['su_kpa']}" if ucs.get("has_data") else "N/A",
+            f"{ds.get('c_kpa', '-')}/{ds.get('phi_deg', '-')}d",
+            f"{con.get('cc', '-')}/{con.get('ocr', '-')}",
+            state_lbl[:14],
+        ]
+        cx = m
+        for (_, cw, al), v in zip(cols, vals):
+            pdf.set_xy(cx, y)
+            pdf.cell(cw, 5.8, _pdf_safe(v), border=1, align=al, fill=fill)
+            cx += cw
+        y += 5.8
+
+    # Fila estadística de resumen
+    if samples:
+        avg = lambda arr: round(sum(arr) / max(len(arr), 1), 1)
+        pdf.set_fill_color(226, 232, 240)
+        pdf.set_font("Helvetica", "B", 6.4)
+        pdf.set_xy(m, y)
+        pdf.cell(58.4, 6.0, f"PROMEDIO CAMPAÑA ({len(samples)} muestras)", border=1, align="R", fill=True)
+        pdf.cell(11.0, 6.0, f"{avg(wns):.1f}", border=1, align="R", fill=True)
+        pdf.cell(28.0, 6.0, "-", border=1, align="C", fill=True)
+        pdf.cell(12.0, 6.0, f"{avg(fins):.1f}", border=1, align="R", fill=True)
+        pdf.cell(69.0, 6.0, "-", border=1, align="C", fill=True)
+        pdf.cell(13.0, 6.0, f"{avg(cbrs):.1f}", border=1, align="R", fill=True)
+        pdf.cell(19.0, 6.0, "-", border=1, align="C", fill=True)
+        pdf.cell(21.0, 6.0, f"{avg(cs):.1f}/{avg(phis):.1f}d", border=1, align="C", fill=True)
+        pdf.cell(40.0, 6.0, "Consolidado INVIAS 2022", border=1, align="C", fill=True)
+        y += 8.0
+
+    # Observaciones + 4 firmas fijas en la parte inferior
+    sig_y = max(y + 18.0, 215.9 - 33.0)
+    if sig_y > 184.0:
+        pdf.add_page()
+        sig_y = 24.0
+    obs_y = max(y + 2.0, sig_y - 21.0)
+    pdf.set_xy(m, obs_y)
+    pdf.set_font("Helvetica", "B", 6.8)
+    pdf.cell(pw, 3.8, "OBSERVACIONES GENERALES DE CAMPAÑA:", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_x(m)
+    pdf.set_font("Helvetica", "", 6.4)
+    pdf.multi_cell(pw, 3.1, _pdf_safe(str(cfg.get("observations") or "")[:440]))
+
+    sw = pw / 4.0
+    roles = [
+        ("EJECUTO / LABORATORISTA", cfg.get("operator_name", "-"), cfg.get("sig_operator_b64")),
+        ("REVISO / COORD. TECNICA", cfg.get("tech_reviewer_name", "-"), cfg.get("sig_reviewer_b64")),
+        ("REVISO / CALIDAD", cfg.get("qa_reviewer_name", "-"), None),
+        ("APROBO / DIRECTOR LAB.", cfg.get("director_name", "-"), cfg.get("sig_director_b64")),
+    ]
+    for idx_r, (lbl, nm, sg) in enumerate(roles):
+        sx = m + idx_r * sw
+        pdf.rect(sx, sig_y, sw, 21.0)
+        pdf.set_fill_color(241, 245, 249)
+        pdf.set_xy(sx, sig_y)
+        pdf.set_font("Helvetica", "B", 6.2)
+        pdf.cell(sw, 4.2, _pdf_safe(lbl), border=1, align="C", fill=True)
+        place_pdf_image_fit(pdf, sg, sx + 6, sig_y + 4.6, sw - 12, 10.2)
+        pdf.line(sx + 6, sig_y + 15.6, sx + sw - 6, sig_y + 15.6)
+        pdf.set_xy(sx + 1, sig_y + 16.2)
+        pdf.set_font("Helvetica", "", 6.0)
+        pdf.cell(sw - 2, 3.8, _pdf_safe(str(nm)[:42]), align="C")
+
+    return bytes(pdf.output())
+
+
+def build_campaign_summary_xlsx(
+    samples: list[dict[str, Any]],
+    results_map: dict[int, dict[str, Any]],
+    report_config: dict[str, Any] | None = None,
+) -> bytes:
+    """Genera el Cuadro Resumen General de Resultados de Laboratorio en Excel (.xlsx) con logos y fórmulas estadísticas."""
+    cfg = merge_lab_config(report_config)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Cuadro_Resumen_General"
+    ws.views.sheetView[0].showGridLines = True
+
+    thin = Side(style="thin", color="475569")
+    bdr = Border(left=thin, right=thin, top=thin, bottom=thin)
+    hdr_fill = PatternFill("solid", fgColor="143452")
+    sub_fill = PatternFill("solid", fgColor="E2E8F0")
+    zebra_fill = PatternFill("solid", fgColor="F8FAFC")
+    stat_fill = PatternFill("solid", fgColor="EBF5FF")
+
+    ws.merge_cells("A1:C3")
+    ws.merge_cells("D1:M2")
+    ws.merge_cells("D3:M3")
+    ws.merge_cells("N1:P3")
+    ws["A1"] = cfg.get("lab_name", "BENCHLINE GEOLAB")
+    ws["A1"].font = Font(bold=True, size=9, color="143452")
+    ws["A1"].alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    if _xl_embed_img(ws, cfg.get("logo_lab_b64"), "A1", 130, 50):
+        ws["A1"] = ""
+    ws["D1"] = "CUADRO RESUMEN GENERAL DE RESULTADOS DE LABORATORIO (INVIAS 2022 / ASTM)"
+    ws["D1"].font = Font(bold=True, size=12, color="143452")
+    ws["D1"].alignment = Alignment(horizontal="center", vertical="center")
+    ws["D3"] = f"{cfg.get('lab_name', '')}  |  Cliente: {cfg.get('client_name', '')}  |  Contrato: {cfg.get('contract_code', '')}"
+    ws["D3"].font = Font(italic=True, size=8.5, color="475569")
+    ws["D3"].alignment = Alignment(horizontal="center", vertical="center")
+    ws["N1"] = f"Informe: {cfg.get('report_number', '')}\nEmisión: {cfg.get('date_issued', '')}\nMuestras: {len(samples)}"
+    ws["N1"].font = Font(bold=True, size=8.5)
+    ws["N1"].alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    for ri in (1, 2, 3):
+        ws.row_dimensions[ri].height = 18
+        for cc in range(1, 17):
+            ws.cell(ri, cc).border = bdr
+
+    headers = [
+        "Cód. Lab.", "Muestra", "Sondeo", "Prof (m)", "wn (%)", "γnat (kN/m³)",
+        "e0", "Finos #200 (%)", "LL (%)", "IP (%)", "USCS", "AASHTO",
+        "CBR 95% (%)", "qu (kPa)", "c' (kPa)", "φ' (°)",
+    ]
+    r_hdr = 5
+    ws.row_dimensions[r_hdr].height = 24
+    for ci, h in enumerate(headers, start=1):
+        c = ws.cell(r_hdr, ci, h)
+        c.fill = hdr_fill
+        c.font = Font(bold=True, color="FFFFFF", size=8.8)
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c.border = bdr
+
+    r_start = 6
+    r = r_start
+    for idx_s, s in enumerate(samples):
+        res = results_map.get(s.get("id", idx_s), {})
+        cl = res.get("classification") or {}
+        att = cl.get("atterberg") or {}
+        cbr = res.get("cbr") or {}
+        ds = res.get("direct_shear") or {}
+        ucs = res.get("ucs") or {}
+        ph = res.get("phases") or {}
+        vals = [
+            s.get("lab_sample_code", ""),
+            s.get("name", ""),
+            s.get("borehole", "-"),
+            float(s.get("depth_m") or 0),
+            float(s.get("wn_pct") or 0),
+            float(ph.get("gamma_nat_kn_m3") or 0),
+            float(ph.get("void_ratio_e") or 0),
+            float(cl.get("fines_pct") or 0),
+            float(att.get("ll_pct") or 0),
+            float(att.get("pi_pct") or 0),
+            cl.get("uscs", "-"),
+            cl.get("aashto", "-"),
+            float(cbr.get("cbr_95_pct") or 0),
+            float(ucs["qu_kpa"]) if ucs.get("has_data") else None,
+            float(ds.get("c_kpa") or 0),
+            float(ds.get("phi_deg") or 0),
+        ]
+        for ci, v in enumerate(vals, start=1):
+            c = ws.cell(r, ci, v)
+            c.font = Font(size=8.8, bold=(ci in (11,)))
+            c.alignment = Alignment(horizontal="left" if ci <= 2 else ("center" if ci in (3, 11, 12) else "right"), vertical="center")
+            if ci in (4, 5, 6, 8, 9, 10, 13, 14, 15, 16) and v is not None:
+                c.number_format = "0.0"
+            elif ci == 7 and v is not None:
+                c.number_format = "0.000"
+            if idx_s % 2 == 1:
+                c.fill = zebra_fill
+            c.border = bdr
+        ws.row_dimensions[r].height = 18
+        r += 1
+
+    r_end = max(r_start, r - 1)
+    # Filas de estadísticas con fórmulas vivas de Excel
+    for stat_lbl, fn in [("PROMEDIO", "AVERAGE"), ("MÍNIMO", "MIN"), ("MÁXIMO", "MAX")]:
+        ws.merge_cells(f"A{r}:C{r}")
+        ws[f"A{r}"] = stat_lbl
+        ws[f"A{r}"].font = Font(bold=True, size=8.8, color="143452")
+        ws[f"A{r}"].alignment = Alignment(horizontal="right", vertical="center")
+        for ci in range(4, 17):
+            col_l = get_column_letter(ci)
+            c = ws.cell(r, ci)
+            if ci in (11, 12):
+                c.value = "-"
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                c.value = f"=IFERROR({fn}({col_l}{r_start}:{col_l}{r_end}),0)"
+                c.number_format = "0.000" if ci == 7 else "0.0"
+                c.alignment = Alignment(horizontal="right", vertical="center")
+            c.font = Font(bold=True, size=8.8)
+        for cc in range(1, 17):
+            ws.cell(r, cc).fill = stat_fill
+            ws.cell(r, cc).border = bdr
+        ws.row_dimensions[r].height = 18
+        r += 1
+
+    widths = {1: 13, 2: 28, 3: 12, 4: 9, 5: 9, 6: 12, 7: 9, 8: 12, 9: 9, 10: 9, 11: 9, 12: 14, 13: 11, 14: 10, 15: 10, 16: 9}
+    for ci, wv in widths.items():
+        ws.column_dimensions[get_column_letter(ci)].width = wv
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    ws.page_setup.paperSize = ws.PAPERSIZE_LETTER
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+
     bio = io.BytesIO()
     wb.save(bio)
     return bio.getvalue()
@@ -1221,11 +1599,12 @@ def build_slope_material_export(sample: dict[str, Any], res: dict[str, Any]) -> 
     cl = res["classification"]
     ds = res["direct_shear"]
     pr = res["proctor"]
+    ph = res.get("phases") or {}
     gd = pr["gamma_d_max_kn_m3"] or 17.5
     wn = float(sample.get("wn_pct") or pr["w_opt_pct"] or 15.0)
-    gamma_nat = round(min(23.5, max(14.5, gd * (1.0 + min(wn, 35.0) / 100.0))), 2)
+    gamma_nat = float(ph.get("gamma_nat_kn_m3") or round(min(23.5, max(14.5, gd * (1.0 + min(wn, 35.0) / 100.0))), 2))
     return {
-        "source": "Benchline GeoLab v1.2.0",
+        "source": "Benchline GeoLab v1.3.0",
         "id": f"geolab_{cl['uscs'].lower()}",
         "name": f"{sample.get('name', 'Muestra')} ({cl['uscs']})",
         "uscs": cl["uscs"],
@@ -1239,4 +1618,5 @@ def build_slope_material_export(sample: dict[str, Any], res: dict[str, Any]) -> 
         "mr_mpa": res["cbr"]["mr_95_mpa"],
         "cc": res["consolidation"]["cc"],
         "ocr": res["consolidation"]["ocr"],
+        "qu_kpa": (res.get("ucs") or {}).get("qu_kpa", 0.0),
     }

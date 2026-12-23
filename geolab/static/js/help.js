@@ -17,6 +17,16 @@ window.GeoLabHelp = (() => {
   }
 
   const CONTENT = {
+    workflow: `
+      <h4>Flujo de Trabajo Recomendado en Laboratorio (5 Pasos)</h4>
+      <ol>
+        <li><strong>1. Recepción o Importación:</strong> Selecciona una muestra existente, carga una referencia o importa una orden <code>.georder.json</code> desde <em>Benchline Logs</em> (Pestaña 6) para crear automáticamente las fichas de muestra.</li>
+        <li><strong>2. Caracterización y Fases (Pestaña 1):</strong> Ingresa humedad natural <code>w<sub>n</sub></code>, <code>G<sub>s</sub></code>, peso unitario <code>γ<sub>nat</sub></code>, tamizado y límites de Atterberg para obtener clasificación USCS / AASHTO y relaciones de fases (<code>γ<sub>d</sub>, e<sub>0</sub>, n, S<sub>r</sub></code>).</li>
+        <li><strong>3. Compactación, Resistencia y Consolidación (Pestañas 2–4):</strong> Registra Proctor/CBR, Corte Directo, Triaxial, Compresión Inconfinada (<code>q<sub>u</sub> / S<sub>u</sub> / E<sub>50</sub></code>) y Consolidación 1D; pulsa <code>F5</code> para recalcular todas las curvas.</li>
+        <li><strong>4. Formatos, Logos, Fotos y Vista Previa (Pestaña 5):</strong> Elige plantilla (ISO/IEC 17025, SGI INVIAS o Ejecutivo), carga logos/firmas PNG, adjunta fotos de probetas y verifica con <strong>Vista Previa PDF</strong>.</li>
+        <li><strong>5. Entregables y Puente Slope:</strong> Descarga informes individuales PDF/XLSX, el <strong>Cuadro Resumen General</strong> de toda la campaña o exporta parámetros efectivos (<code>c', φ', γ</code>) directamente a <em>Benchline Slope</em>.</li>
+      </ol>
+    `,
     norms: `
       <h4>Normativa Geotécnica INVIAS 2022 y ASTM Vigente</h4>
       <ul>
@@ -82,7 +92,24 @@ window.GeoLabHelp = (() => {
     `,
     interop: `
       <h4>Puente de Datos con Benchline Slope y Pavimentos</h4>
-      <p>Exporta directamente los parámetros efectivos (<code>c'</code>, <code>φ'</code>, <code>γ_nat</code>, <code>USCS</code>) con el botón <strong>Enviar a Slope</strong> para alimentar modelos 2D de estabilidad de taludes sin retranscribir resultados de laboratorio.</p>
+      <p>Exporta directamente los parámetros efectivos (<code>c'</code>, <code>φ'</code>, <code>γ_nat</code>, <code>q_u</code>, <code>USCS</code>) con el botón <strong>Enviar a Slope</strong> para alimentar modelos 2D de estabilidad de taludes sin retranscribir resultados de laboratorio.</p>
+    `,
+    shortcuts: `
+      <h4>Atajos de Teclado y Productividad</h4>
+      <table class="tbl">
+        <thead><tr><th>Atajo</th><th>Acción</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">Ctrl + S</td><td>Guardar cambios activos (Muestra, Formato/Logos u Orden de Ensayo)</td></tr>
+          <tr><td class="mono">F5</td><td>Recalcular todos los ensayos de laboratorio y gráficas</td></tr>
+          <tr><td class="mono">Ctrl + P</td><td>Exportar Informe de Laboratorio PDF con plantilla activa</td></tr>
+          <tr><td class="mono">Alt + 1 .. 6</td><td>Navegar directamente entre las 6 pestañas de trabajo</td></tr>
+          <tr><td class="mono">F1 / Esc</td><td>Abrir o cerrar el Manual Técnico y Referencia Normativa</td></tr>
+        </tbody>
+      </table>
+    `,
+    about: `
+      <h4>Benchline GeoLab v1.3.0 — Laboratorio Geotécnico de Código Abierto</h4>
+      <p>Software de escritorio gratuito bajo licencia <strong>MIT</strong> conforme a normas <strong>INVIAS 2022 (INV E-122 a E-154-22)</strong> y <strong>ASTM vigentes</strong>. Incluye caracterización USCS/AASHTO, relaciones de fases, Proctor/CBR, Compresión Inconfinada (UCS), Corte Directo, Triaxial, Consolidación 1D, Cuadro Resumen General multi-muestra e informes ISO/IEC 17025 y SGI.</p>
     `,
   };
 
@@ -212,6 +239,9 @@ window.GeoLabHelp = (() => {
   function close() {
     document.getElementById("helpModal").style.display = "none";
   }
-  window.addEventListener("keydown", (e) => { if (e.key === "F1") { e.preventDefault(); open("norms"); } });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "F1") { e.preventDefault(); open("workflow"); }
+    if (e.key === "Escape") close();
+  });
   return { open, close };
 })();

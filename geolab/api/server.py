@@ -1,4 +1,4 @@
-"""Servidor FastAPI de Benchline GeoLab v1.2.0 (ensayos INV E-22 / ASTM, informes ISO 17025 / SGI, fotos y órdenes)."""
+"""Servidor FastAPI de Benchline GeoLab v1.3.0 (ensayos INV E-22 / ASTM, UCS, fases, resumen general, ISO 17025 / SGI y órdenes)."""
 
 from __future__ import annotations
 
@@ -15,9 +15,15 @@ from geolab.db.database import GeoLabDatabase, SAMPLE_PRESETS, bogota_clay_sampl
 from geolab.engine.classification import classify_uscs_aashto, solve_atterberg
 from geolab.engine.compaction import solve_cbr, solve_proctor
 from geolab.engine.consolidation import solve_consolidation
-from geolab.engine.strength import solve_direct_shear, solve_triaxial
+from geolab.engine.strength import solve_direct_shear, solve_phase_relations, solve_triaxial, solve_ucs
 from geolab.exports.lab_orders import LAB_TEST_CATALOG, build_lab_order_pdf, build_lab_order_xlsx
-from geolab.exports.reports import build_lab_pdf, build_lab_xlsx, build_slope_material_export
+from geolab.exports.reports import (
+    build_campaign_summary_pdf,
+    build_campaign_summary_xlsx,
+    build_lab_pdf,
+    build_lab_xlsx,
+    build_slope_material_export,
+)
 
 
 def analyze_sample_full(sample: dict[str, Any]) -> dict[str, Any]:
@@ -27,6 +33,8 @@ def analyze_sample_full(sample: dict[str, Any]) -> dict[str, Any]:
     cbr = solve_cbr(sample.get("cbr_specimens") or [], pr["gamma_d_max_kn_m3"])
     ds = solve_direct_shear(sample.get("direct_shear") or [])
     tx = solve_triaxial(sample.get("triaxial_stages") or [], str(sample.get("triaxial_type") or "CU"))
+    ucs = solve_ucs(sample.get("ucs_points") or [])
+    phases = solve_phase_relations(sample.get("wn_pct"), sample.get("gs"), sample.get("gamma_nat_kn_m3"))
     con_cfg = sample.get("consolidation") or {}
     con = solve_consolidation(
         con_cfg.get("loads") or [],
@@ -37,8 +45,10 @@ def analyze_sample_full(sample: dict[str, Any]) -> dict[str, Any]:
     )
     return {
         "classification": cl,
+        "phases": phases,
         "proctor": pr,
         "cbr": cbr,
+        "ucs": ucs,
         "direct_shear": ds,
         "triaxial": tx,
         "consolidation": con,
@@ -84,6 +94,7 @@ def create_app(db_path: Any = None) -> FastAPI:
             {"id": "INV-E141-22-ZAV", "case": "Proctor γd máx < ZAV (Sr = 100%)", "ref": "< γ_ZAV", "calc": f"{pr['gamma_d_max_kn_m3']} kN/m³ (w={pr['w_opt_pct']}%)", "pass": pr["gamma_d_max_kn_m3"] < (2.66 * 9.81) / (1.0 + 2.66 * pr["w_opt_pct"] / 100.0)},
             {"id": "INV-E154-22-MC", "case": "Mohr-Coulomb Corte Directo (OLS R² > 0.99)", "ref": "c'=19.8 kPa, φ'=18.5°", "calc": f"c'={ds['c_kpa']} kPa, φ'={ds['phi_deg']}° (R²={ds['r2']})", "pass": abs(ds["c_kpa"] - 19.75) < 0.2 and abs(ds["phi_deg"] - 18.46) < 0.2 and ds["r2"] > 0.99},
             {"id": "INV-E151-22-Cons", "case": "Consolidación 1D Casagrande (Cc, σ'p, OCR)", "ref": "OCR > 1.2 (OC)", "calc": f"Cc={con['cc']} · σ'p={con['sigma_p_kpa']} kPa · OCR={con['ocr']}", "pass": con["cc"] > 0.4 and con["ocr"] > 1.2},
+            {"id": "INV-E152-22-UCS", "case": "Compresión Inconfinada qu / Su / E50 (Arcilla Bogotá)", "ref": "qu=86.4 kPa, Su=43.2 kPa", "calc": f"qu={c_res['ucs']['qu_kpa']} kPa · Su={c_res['ucs']['su_kpa']} kPa · E50={c_res['ucs']['e50_mpa']} MPa", "pass": abs(c_res["ucs"]["qu_kpa"] - 86.4) < 0.2 and abs(c_res["ucs"]["su_kpa"] - 43.2) < 0.2 and c_res["ucs"]["e50_mpa"] > 1.0},
         ]
         return {"benchmarks": rows, "all_passed": all(r["pass"] for r in rows)}
 
@@ -99,6 +110,28 @@ def create_app(db_path: Any = None) -> FastAPI:
     @app.get("/api/samples")
     def list_samples():
         return {"samples": db.list_samples()}
+
+    @app.get("/api/samples/export/summary-pdf")
+    def export_campaign_summary_pdf(inline: bool = False):
+        full_samples = [s for row in db.list_samples() if (s := db.get_sample(row["id"]))]
+        res_map = {s["id"]: analyze_sample_full(s) for s in full_samples}
+        cfg = db.get_report_config()
+        disp = "inline" if inline else "attachment"
+        hdrs = {"Content-Disposition": f'{disp}; filename="Cuadro_Resumen_General_GeoLab.pdf"'}
+        if inline:
+            hdrs["Cache-Control"] = "no-store"
+        return Response(build_campaign_summary_pdf(full_samples, res_map, cfg), media_type="application/pdf", headers=hdrs)
+
+    @app.get("/api/samples/export/summary-xlsx")
+    def export_campaign_summary_xlsx():
+        full_samples = [s for row in db.list_samples() if (s := db.get_sample(row["id"]))]
+        res_map = {s["id"]: analyze_sample_full(s) for s in full_samples}
+        cfg = db.get_report_config()
+        return Response(
+            build_campaign_summary_xlsx(full_samples, res_map, cfg),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": 'attachment; filename="Cuadro_Resumen_General_GeoLab.xlsx"'},
+        )
 
     @app.get("/api/samples/{sid}")
     def get_sample(sid: int):
@@ -130,7 +163,7 @@ def create_app(db_path: Any = None) -> FastAPI:
         return analyze_sample_full(s)
 
     @app.get("/api/samples/{sid}/export/{fmt}")
-    def export_sample(sid: int, fmt: str, template: str | None = None):
+    def export_sample(sid: int, fmt: str, template: str | None = None, inline: bool = False):
         s = db.get_sample(sid)
         if not s:
             raise HTTPException(status_code=404, detail="Muestra no encontrada.")
@@ -138,11 +171,15 @@ def create_app(db_path: Any = None) -> FastAPI:
         cfg = db.get_report_config()
         tpl = template or cfg.get("template_style") or "iso_17025"
         f = fmt.lower()
+        disp = "inline" if inline else "attachment"
         if f == "pdf":
+            hdrs = {"Content-Disposition": f'{disp}; filename="Informe_GeoLab_{tpl}_{sid}.pdf"'}
+            if inline:
+                hdrs["Cache-Control"] = "no-store"
             return Response(
                 build_lab_pdf(s, res, report_config=cfg, template=tpl),
                 media_type="application/pdf",
-                headers={"Content-Disposition": f'attachment; filename="Informe_GeoLab_{tpl}_{sid}.pdf"'},
+                headers=hdrs,
             )
         if f == "xlsx":
             return Response(

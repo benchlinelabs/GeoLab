@@ -1,4 +1,4 @@
-"""Pruebas automatizadas de GeoLab v1.2.0: motores INV E-22/ASTM, 3 estilos PDF/Excel, logos/fotos/firmas y órdenes .georder."""
+"""Pruebas automatizadas de GeoLab v1.3.0: motores INV E-22/ASTM, UCS, fases, Cuadro Resumen General, 3 estilos PDF/Excel y .georder."""
 
 from __future__ import annotations
 
@@ -49,6 +49,8 @@ def test_compaction_strength_and_consolidation_physics() -> None:
     assert r["direct_shear"]["c_kpa"] > 10.0 and r["direct_shear"]["r2"] > 0.99
     assert r["triaxial"]["phi_eff_deg"] > 12.0 and len(r["triaxial"]["circles"]) == 3
     assert r["consolidation"]["sigma_p_kpa"] > 50.0 and r["consolidation"]["ocr"] >= 0.8
+    assert r["ucs"]["has_data"] is True and abs(r["ucs"]["qu_kpa"] - 86.4) < 0.2 and abs(r["ucs"]["su_kpa"] - 43.2) < 0.2 and r["ucs"]["e50_mpa"] > 1.0
+    assert r["phases"]["gamma_d_kn_m3"] > 9.0 and 0.5 < r["phases"]["void_ratio_e"] < 2.2 and 50.0 <= r["phases"]["saturation_sr_pct"] <= 100.0
 
 
 def test_api_endpoints_templates_orders_and_slope_bridge(tmp_path: Path) -> None:
@@ -89,8 +91,19 @@ def test_api_endpoints_templates_orders_and_slope_bridge(tmp_path: Path) -> None
         xls_r = client.get(f"/api/samples/{sid}/export/xlsx?template={tpl}")
         assert xls_r.status_code == 200
         wb = load_workbook(io.BytesIO(xls_r.content), data_only=False)
-        assert "Resumen_Lab" in wb.sheetnames and "Corte_MohrCoulomb" in wb.sheetnames
+        assert "Resumen_Lab" in wb.sheetnames and "Corte_MohrCoulomb" in wb.sheetnames and "Compresion_Inconfinada" in wb.sheetnames
         assert str(wb["Corte_MohrCoulomb"]["C2"].value).startswith("=")
+
+    # Cuadro Resumen General Multi-Muestra (PDF Carta Apaisada + Excel formulado con AVERAGE/MIN/MAX)
+    sum_pdf = client.get("/api/samples/export/summary-pdf?inline=1")
+    assert sum_pdf.status_code == 200 and "inline;" in sum_pdf.headers.get("content-disposition", "")
+    assert len(PdfReader(io.BytesIO(sum_pdf.content)).pages) >= 1
+    sum_xls = client.get("/api/samples/export/summary-xlsx")
+    assert sum_xls.status_code == 200
+    wb_sum = load_workbook(io.BytesIO(sum_xls.content), data_only=False)
+    assert "Cuadro_Resumen_General" in wb_sum.sheetnames
+    ws_s = wb_sum["Cuadro_Resumen_General"]
+    assert any("AVERAGE(" in str(ws_s.cell(r, 5).value or "") for r in range(6, ws_s.max_row + 1))
 
     # Importación .georder desde Logs y exportación de Orden PDF y Excel
     georder_blob = json.dumps({

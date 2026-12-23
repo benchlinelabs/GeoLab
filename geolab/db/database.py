@@ -116,6 +116,7 @@ def bogota_clay_sample() -> dict[str, Any]:
         "depth_to_m": 6.6,
         "wn_pct": 54.2,
         "gs": 2.66,
+        "gamma_nat_kn_m3": 16.45,
         "proctor_method": "Estándar (INV E-141-22)",
         "sieves": [
             {"label": "No. 4", "mm": 4.75, "pct_pass": 100.0},
@@ -156,6 +157,16 @@ def bogota_clay_sample() -> dict[str, Any]:
             {"sigma3_kpa": 100.0, "deviator_kpa": 88.0, "u_failure_kpa": 38.0},
             {"sigma3_kpa": 200.0, "deviator_kpa": 146.0, "u_failure_kpa": 72.0},
             {"sigma3_kpa": 300.0, "deviator_kpa": 205.0, "u_failure_kpa": 104.0},
+        ],
+        "ucs_points": [
+            {"strain_pct": 0.0, "stress_kpa": 0.0},
+            {"strain_pct": 0.8, "stress_kpa": 24.0},
+            {"strain_pct": 1.6, "stress_kpa": 46.5},
+            {"strain_pct": 2.8, "stress_kpa": 68.0},
+            {"strain_pct": 4.2, "stress_kpa": 82.0},
+            {"strain_pct": 5.5, "stress_kpa": 86.4},
+            {"strain_pct": 7.0, "stress_kpa": 80.5},
+            {"strain_pct": 9.0, "stress_kpa": 71.0},
         ],
         "consolidation": {
             "sigma_v0_kpa": 75.0,
@@ -209,6 +220,7 @@ def invias_subbase_sample() -> dict[str, Any]:
         "depth_to_m": 0.35,
         "wn_pct": 5.8,
         "gs": 2.71,
+        "gamma_nat_kn_m3": 21.85,
         "proctor_method": "Modificado (INV E-142-22)",
         "sieves": [
             {"label": '2"', "mm": 50.0, "pct_pass": 100.0},
@@ -247,6 +259,7 @@ def invias_subbase_sample() -> dict[str, Any]:
             {"sigma3_kpa": 100.0, "deviator_kpa": 320.0, "u_failure_kpa": 0.0},
             {"sigma3_kpa": 200.0, "deviator_kpa": 615.0, "u_failure_kpa": 0.0},
         ],
+        "ucs_points": [],
         "consolidation": {
             "sigma_v0_kpa": 50.0,
             "hdr_mm": 10.0,
@@ -285,6 +298,7 @@ def residual_silt_sample() -> dict[str, Any]:
         "depth_to_m": 2.6,
         "wn_pct": 29.5,
         "gs": 2.67,
+        "gamma_nat_kn_m3": 18.40,
         "proctor_method": "Estándar (INV E-141-22)",
         "sieves": [
             {"label": "No. 4", "mm": 4.75, "pct_pass": 98.0},
@@ -322,6 +336,15 @@ def residual_silt_sample() -> dict[str, Any]:
             {"sigma3_kpa": 100.0, "deviator_kpa": 142.0, "u_failure_kpa": 24.0},
             {"sigma3_kpa": 200.0, "deviator_kpa": 258.0, "u_failure_kpa": 46.0},
             {"sigma3_kpa": 300.0, "deviator_kpa": 374.0, "u_failure_kpa": 68.0},
+        ],
+        "ucs_points": [
+            {"strain_pct": 0.0, "stress_kpa": 0.0},
+            {"strain_pct": 0.6, "stress_kpa": 38.0},
+            {"strain_pct": 1.3, "stress_kpa": 76.0},
+            {"strain_pct": 2.2, "stress_kpa": 114.0},
+            {"strain_pct": 3.4, "stress_kpa": 142.0},
+            {"strain_pct": 4.8, "stress_kpa": 128.0},
+            {"strain_pct": 6.5, "stress_kpa": 108.0},
         ],
         "consolidation": {
             "sigma_v0_kpa": 45.0,

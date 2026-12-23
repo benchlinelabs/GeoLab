@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GeoLab v1.2.0 — Laboratorio de Suelos, Rocas y Pavimentos (INVIAS 2022 / ASTM)</title>
+  <title>GeoLab v1.3.0 — Laboratorio de Suelos, Rocas y Pavimentos (INVIAS 2022 / ASTM)</title>
   <link rel="icon" type="image/x-icon" href="/static/assets/geolab_app.ico" />
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <nav class="menubar">
+    <nav class="menubar" id="desktopMenubar">
       <div class="menu-items">
         <div class="menu-group">
           <button type="button" class="menu-btn">Archivo</button>
@@ -18,55 +18,79 @@
             <button type="button" data-preset="invias_subbase">Muestra Ref: Subbase Granular INVIAS (GW-GM)</button>
             <button type="button" data-preset="residual_silt">Muestra Ref: Limo Residual Andino (ML)</button>
             <div class="menu-sep"></div>
-            <button type="button" id="mSave">Guardar y Recalcular</button>
+            <button type="button" id="mSave">Guardar y Recalcular <span class="m-kbd">Ctrl+S</span></button>
+            <button type="button" onclick="document.querySelector('[data-tab=t6]').click()">Importar Orden .georder desde Logs <span class="m-kbd">Alt+6</span></button>
+            <div class="menu-sep"></div>
+            <button type="button" onclick="window.GeoLabApp.download('geolab')">Guardar Respaldo .GEOLAB</button>
           </div>
         </div>
         <div class="menu-group">
           <button type="button" class="menu-btn">Ensayos</button>
           <div class="menu-dropdown">
-            <button type="button" onclick="document.querySelector('[data-tab=t1]').click()">1. Granulometría y Atterberg (INV E-123/125/126-22)</button>
-            <button type="button" onclick="document.querySelector('[data-tab=t2]').click()">2. Proctor, ZAV y CBR (INV E-141/142/148-22)</button>
-            <button type="button" onclick="document.querySelector('[data-tab=t3]').click()">3. Corte Directo y Triaxial (INV E-154/153-22)</button>
-            <button type="button" onclick="document.querySelector('[data-tab=t4]').click()">4. Consolidación 1D (INV E-151-22)</button>
-            <button type="button" onclick="document.querySelector('[data-tab=t6]').click()">6. Órdenes de Ensayo (.georder / PDF / Excel)</button>
+            <button type="button" onclick="document.querySelector('[data-tab=t1]').click()">1. Granulometría, Atterberg y Fases <span class="m-kbd">Alt+1</span></button>
+            <button type="button" onclick="document.querySelector('[data-tab=t2]').click()">2. Proctor, ZAV y CBR <span class="m-kbd">Alt+2</span></button>
+            <button type="button" onclick="document.querySelector('[data-tab=t3]').click()">3. Corte Directo, Triaxial y UCS (qu) <span class="m-kbd">Alt+3</span></button>
+            <button type="button" onclick="document.querySelector('[data-tab=t4]').click()">4. Consolidación 1D y Asentamiento <span class="m-kbd">Alt+4</span></button>
+            <div class="menu-sep"></div>
+            <button type="button" onclick="document.querySelector('[data-tab=t6]').click()">6. Órdenes de Ensayo INVIAS 2022 <span class="m-kbd">Alt+6</span></button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button type="button" class="menu-btn">Análisis</button>
+          <div class="menu-dropdown">
+            <button type="button" onclick="document.getElementById('btnCalcAll').click()">Calcular Todos los Ensayos <span class="m-kbd">F5</span></button>
+            <button type="button" onclick="window.GeoLabHelp.open('qa')">Verificación Normativa (Benchmarks QA)</button>
+            <div class="menu-sep"></div>
+            <button type="button" onclick="window.GeoLabApp.download('slope-material')">Exportar Material hacia Benchline Slope (.JSON)</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button type="button" class="menu-btn">Entregables</button>
+          <div class="menu-dropdown">
+            <button type="button" onclick="document.querySelector('[data-tab=t5]').click()">Formatos, Logos, Fotos y Vista Previa <span class="m-kbd">Alt+5</span></button>
+            <div class="menu-sep"></div>
+            <button type="button" onclick="window.GeoLabApp.download('pdf')">Informe Individual .PDF <span class="m-kbd">Ctrl+P</span></button>
+            <button type="button" onclick="window.GeoLabApp.download('xlsx')">Libro Individual Formulado .XLSX</button>
+            <div class="menu-sep"></div>
+            <button type="button" onclick="window.GeoLabApp.downloadSummary('pdf')">Cuadro Resumen General .PDF (Campaña)</button>
+            <button type="button" onclick="window.GeoLabApp.downloadSummary('xlsx')">Cuadro Resumen General .XLSX (Fórmulas)</button>
           </div>
         </div>
         <div class="menu-group">
           <button type="button" class="menu-btn">Ver</button>
           <div class="menu-dropdown">
             <button type="button" onclick="document.getElementById('btnTheme').click()">Alternar Tema Claro / Oscuro</button>
-            <button type="button" onclick="document.getElementById('btnCalcAll').click()">Recalcular Todos los Ensayos</button>
-          </div>
-        </div>
-        <div class="menu-group">
-          <button type="button" class="menu-btn">Exportar</button>
-          <div class="menu-dropdown">
-            <button type="button" onclick="window.GeoLabApp.download('pdf')">Informe de Laboratorio .PDF (Plantilla Activa)</button>
-            <button type="button" onclick="window.GeoLabApp.download('xlsx')">Libro Excel Formulado (.XLSX con logos y fotos)</button>
-            <button type="button" onclick="window.GeoLabApp.download('slope-material')">Puente Material hacia Slope (.JSON)</button>
-            <button type="button" onclick="window.GeoLabApp.download('geolab')">Respaldo Completo .GEOLAB</button>
+            <div class="menu-sep"></div>
+            <button type="button" onclick="document.querySelector('[data-tab=t1]').click()">Pestaña 1 · Clasificación y Fases <span class="m-kbd">Alt+1</span></button>
+            <button type="button" onclick="document.querySelector('[data-tab=t3]').click()">Pestaña 3 · Resistencia y UCS <span class="m-kbd">Alt+3</span></button>
+            <button type="button" onclick="document.querySelector('[data-tab=t5]').click()">Pestaña 5 · Formatos y Resumen <span class="m-kbd">Alt+5</span></button>
           </div>
         </div>
         <div class="menu-group">
           <button type="button" class="menu-btn">Ayuda</button>
           <div class="menu-dropdown">
-            <button type="button" onclick="window.GeoLabHelp.open('norms')">F1 · Normativa INVIAS 2022 / ASTM</button>
+            <button type="button" onclick="window.GeoLabHelp.open('workflow')">Guía de Flujo de Laboratorio <span class="m-kbd">F1</span></button>
+            <button type="button" onclick="window.GeoLabHelp.open('norms')">Normativa INVIAS 2022 / ASTM Vigente</button>
+            <div class="menu-sep"></div>
             <button type="button" onclick="window.GeoLabHelp.open('sim_att')">Simulador 3D Atterberg (Casagrande)</button>
             <button type="button" onclick="window.GeoLabHelp.open('sim_shear')">Simulador 3D Corte Directo (Mohr-Coulomb)</button>
             <button type="button" onclick="window.GeoLabHelp.open('sim_proctor')">Simulador 3D Proctor &amp; CBR</button>
+            <div class="menu-sep"></div>
             <button type="button" onclick="window.GeoLabHelp.open('qa')">Benchmarks &amp; Verificación Numérica (QA)</button>
             <button type="button" onclick="window.GeoLabHelp.open('interop')">Puente GeoLab → Slope &amp; Logs</button>
+            <button type="button" onclick="window.GeoLabHelp.open('shortcuts')">Atajos de Teclado</button>
+            <button type="button" onclick="window.GeoLabHelp.open('about')">Acerca de Benchline GeoLab v1.3.0</button>
           </div>
         </div>
       </div>
-      <span class="mono" style="color:var(--text-muted);">Benchline GeoLab v1.2.0 · INV E-122 a E-154-22 · ASTM</span>
+      <span class="mono" style="color:var(--text-muted);">Ctrl+S Guardar · F5 Calcular · F1 Ayuda</span>
     </nav>
 
     <header class="toolbar">
       <div class="brand-row">
         <img src="/static/assets/geolab_mark.svg" alt="GeoLab" />
         <span class="brand-title">GeoLab</span>
-        <span class="ver-pill">v1.2.0</span>
+        <span class="ver-pill">v1.3.0</span>
         <select id="selSample" class="proj-select"></select>
         <select id="selPreset" class="preset-select">
           <option value="">+ Muestra Ref.…</option>
@@ -76,21 +100,21 @@
         </select>
       </div>
       <div class="tb-actions">
-        <button type="button" class="btn btn-primary" id="btnCalcAll">▶ Calcular Ensayos</button>
+        <button type="button" class="btn btn-primary" id="btnCalcAll">▶ Calcular (F5)</button>
         <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.download('pdf')">Informe PDF</button>
-        <button type="button" class="btn" onclick="window.GeoLabApp.download('xlsx')">Excel .XLSX</button>
-        <button type="button" class="btn" onclick="document.querySelector('[data-tab=t6]').click()">Órdenes de Ensayo</button>
+        <button type="button" class="btn" onclick="window.GeoLabApp.downloadSummary('pdf')">Resumen General PDF</button>
+        <button type="button" class="btn" onclick="document.querySelector('[data-tab=t6]').click()">Órdenes</button>
         <button type="button" class="btn" onclick="window.GeoLabApp.download('slope-material')">Enviar a Slope</button>
         <button type="button" class="btn btn-xs" id="btnTheme">Tema</button>
       </div>
     </header>
 
     <div class="tabstrip">
-      <button type="button" class="tab-btn active" data-tab="t1">1. Granulometría &amp; Atterberg</button>
+      <button type="button" class="tab-btn active" data-tab="t1">1. Granulometría, Atterberg y Fases</button>
       <button type="button" class="tab-btn" data-tab="t2">2. Proctor &amp; CBR</button>
-      <button type="button" class="tab-btn" data-tab="t3">3. Corte Directo &amp; Triaxial</button>
+      <button type="button" class="tab-btn" data-tab="t3">3. Corte, Triaxial y UCS (qu)</button>
       <button type="button" class="tab-btn" data-tab="t4">4. Consolidación 1D</button>
-      <button type="button" class="tab-btn" data-tab="t5">5. Formatos, Logos, Fotos y Exportación</button>
+      <button type="button" class="tab-btn" data-tab="t5">5. Formatos, Resumen y Vista Previa</button>
       <button type="button" class="tab-btn" data-tab="t6">6. Órdenes de Ensayo</button>
     </div>
 
@@ -120,9 +144,12 @@
                 <div class="field"><label>Abscisa / Ubicación</label><input id="inAbsc" /></div>
                 <div class="field"><label>Humedad Natural wn (%)</label><input type="number" step="0.1" id="inWn" /></div>
                 <div class="field"><label>Gravedad Específica Gs</label><input type="number" step="0.01" id="inGs" /></div>
+                <div class="field"><label>Peso Unitario γnat (kN/m³)</label><input type="number" step="0.05" id="inGammaNat" /></div>
+                <div class="field"><label>Relaciones de Fases</label><div id="phaseMiniBox" class="mono" style="font-size:11px;padding:5px 6px;background:var(--surface-alt);border:1px solid var(--border-soft);">-</div></div>
                 <div class="field" style="grid-column:1 / -1;"><label>Descripción del Material</label><input id="inMatDesc" /></div>
               </div>
               <div id="clSummaryNote" class="note-box"></div>
+              <div id="phasePills" class="phase-pills"></div>
             </div>
 
             <div class="card">
@@ -180,10 +207,16 @@
               <table class="tbl"><thead><tr><th>σ3 (kPa)</th><th>Δσ falla (kPa)</th><th>u falla (kPa)</th></tr></thead><tbody id="tblTx"></tbody></table>
               <div id="txNote" class="note-box"></div>
             </div>
+            <div class="card">
+              <div class="card-head"><span>Compresión Inconfinada UCS (INV E-152-22 · ASTM D2166)</span><button type="button" class="btn btn-xs" id="btnAddUcs">+ Punto</button></div>
+              <div class="tbl-scroll" style="max-height:175px;"><table class="tbl"><thead><tr><th>Deform. ε (%)</th><th>Esfuerzo σ (kPa)</th><th></th></tr></thead><tbody id="tblUcs"></tbody></table></div>
+              <div id="ucsNote" class="note-box"></div>
+            </div>
           </div>
           <div class="grid-2" style="align-content:start;">
-            <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Envolvente de Falla Mohr-Coulomb — Corte Directo</span></div><div id="chDs" class="chart-box" style="height:260px;"></div></div>
+            <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Envolvente de Falla Mohr-Coulomb — Corte Directo</span></div><div id="chDs" class="chart-box" style="height:230px;"></div></div>
             <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Círculos de Mohr Efectivos — Ensayo Triaxial</span></div><div id="svgMohr" style="border:1px solid var(--border);background:var(--surface-alt);border-radius:2px;"></div></div>
+            <div class="card" style="grid-column:1 / -1;"><div class="card-head"><span>Curva Esfuerzo – Deformación · Compresión Inconfinada (qu / Su / E50)</span></div><div id="chUcs" class="chart-box" style="height:220px;"></div></div>
           </div>
         </div>
       </section>
@@ -225,6 +258,7 @@
             <span>1. Estilo de Formato de Informe, Logos, Equipos y Firmas</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-xs btn-primary" id="btnSaveLabCfg">Guardar Formato y Logos</button>
+              <button type="button" class="btn btn-xs" id="btnTogglePdfPreview">Vista Previa PDF</button>
               <button type="button" class="btn btn-xs btn-accent" id="btnExpPdfTpl">Exportar Informe .PDF</button>
               <button type="button" class="btn btn-xs" id="btnExpXlsxTpl">Exportar Libro .XLSX</button>
             </div>
@@ -333,13 +367,32 @@
           <div class="photo-grid" id="samplePhotosGrid"></div>
         </div>
 
+        <div class="pdf-preview-box" id="labPdfPreviewBox" style="display:none;">
+          <div class="card-head" style="margin-bottom:6px;">
+            <span>Vista Previa PDF en Vivo (Formato Seleccionado)</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-xs btn-primary" id="btnPrevSinglePdf">Informe Muestra Activa</button>
+              <button type="button" class="btn btn-xs btn-accent" id="btnPrevSummaryPdf">Cuadro Resumen General</button>
+              <button type="button" class="btn btn-xs" id="btnHidePdfPreview">Ocultar</button>
+            </div>
+          </div>
+          <iframe id="labPdfPreviewFrame" title="Vista Previa PDF GeoLab"></iframe>
+        </div>
+
         <div class="export-grid">
           <div class="exp-card">
-            <div><span class="exp-tag">PDF · PLANTILLA ACTIVA</span><h4>Informe Corporativo de Laboratorio</h4><p>Genera el informe completo en el estilo seleccionado (ISO 17025, SGI INVIAS 2022 o Ejecutivo) con gráficas 240 DPI, fotos de probetas, logos y firmas.</p></div>
+            <div><span class="exp-tag">PDF · PLANTILLA ACTIVA</span><h4>Informe Corporativo de Laboratorio</h4><p>Genera el informe completo en el estilo seleccionado (ISO 17025, SGI INVIAS 2022 o Ejecutivo) con gráficas 240 DPI, UCS, fases, fotos de probetas, logos y firmas.</p></div>
             <button type="button" class="btn btn-primary" onclick="window.GeoLabApp.download('pdf')">Descargar Informe .PDF</button>
           </div>
           <div class="exp-card">
-            <div><span class="exp-tag">XLSX · FORMULADO + LOGOS</span><h4>Libro Excel Técnico (5 Hojas)</h4><p>Hoja imprimible con logos, gráficas, fotografías y firmas + 4 hojas de cálculo con fórmulas vivas de tamizado, Proctor, Mohr-Coulomb y consolidación.</p></div>
+            <div><span class="exp-tag">CAMPAÑA · MULTI-MUESTRA</span><h4>Cuadro Resumen General de Proyecto</h4><p>Consolida todas las muestras del proyecto en una matriz maestra Carta Apaisada (PDF) y libro Excel con promedios, mínimos y máximos dinámicos (<code>=AVERAGE/MIN/MAX</code>).</p></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" onclick="window.GeoLabApp.downloadSummary('pdf')">Resumen .PDF</button>
+              <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.downloadSummary('xlsx')">Resumen .XLSX</button>
+            </div>
+          </div>
+          <div class="exp-card">
+            <div><span class="exp-tag">XLSX · FORMULADO + LOGOS</span><h4>Libro Excel Técnico (5–6 Hojas)</h4><p>Hoja imprimible con logos, gráficas, fotografías y firmas + hojas formuladas de tamizado, Proctor, Mohr-Coulomb, consolidación y compresión inconfinada.</p></div>
             <button type="button" class="btn btn-accent" onclick="window.GeoLabApp.download('xlsx')">Descargar Libro .XLSX</button>
           </div>
           <div class="exp-card">
@@ -411,14 +464,14 @@
     </main>
 
     <footer class="statusbar">
-      <span id="sbLeft">GeoLab v1.2.0 · Laboratorio de Suelos y Pavimentos listo</span>
+      <span id="sbLeft">GeoLab v1.3.0 · Laboratorio de Suelos, Rocas y Pavimentos listo</span>
       <span id="sbRight" class="mono">INVIAS 2022 / ASTM · Offline</span>
     </footer>
   </div>
 
   <div class="modal-bg" id="helpModal">
     <div class="modal-box">
-      <div class="modal-top"><span>Manual Técnico F1 — Benchline GeoLab v1.2.0</span><button type="button" class="btn btn-xs" onclick="window.GeoLabHelp.close()">Cerrar</button></div>
+      <div class="modal-top"><span>Manual Técnico F1 — Benchline GeoLab v1.3.0</span><button type="button" class="btn btn-xs" onclick="window.GeoLabHelp.close()">Cerrar</button></div>
       <div class="help-body" id="helpBody"></div>
     </div>
   </div>

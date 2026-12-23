@@ -324,6 +324,7 @@ window.GeoLabApp = (() => {
     if (el("inMatDesc")) el("inMatDesc").value = s.material_desc || "";
     el("inWn").value = s.wn_pct ?? 20;
     el("inGs").value = s.gs ?? 2.67;
+    if (el("inGammaNat")) el("inGammaNat").value = s.gamma_nat_kn_m3 ?? 18.0;
     el("inPlList").value = (s.pl_values || []).join(", ");
     el("inSigV0").value = (s.consolidation && s.consolidation.sigma_v0_kpa) ?? 75;
     el("inT50").value = (s.consolidation && s.consolidation.t50_min) ?? 12;
@@ -343,6 +344,11 @@ window.GeoLabApp = (() => {
     el("tblTx").innerHTML = (s.triaxial_stages || [])
       .map((p, i) => `<tr><td><input type="number" data-tx="${i}" data-k="sigma3_kpa" value="${p.sigma3_kpa}" /></td><td><input type="number" data-tx="${i}" data-k="deviator_kpa" value="${p.deviator_kpa}" /></td><td><input type="number" data-tx="${i}" data-k="u_failure_kpa" value="${p.u_failure_kpa}" /></td></tr>`)
       .join("");
+    if (el("tblUcs")) {
+      el("tblUcs").innerHTML = (s.ucs_points || [])
+        .map((p, i) => `<tr><td><input type="number" step="0.1" data-ucs="${i}" data-k="strain_pct" value="${p.strain_pct}" /></td><td><input type="number" step="0.5" data-ucs="${i}" data-k="stress_kpa" value="${p.stress_kpa}" /></td><td><button type="button" class="btn-del" data-del-ucs="${i}">×</button></td></tr>`)
+        .join("");
+    }
     const loads = (s.consolidation && s.consolidation.loads) || [];
     el("tblCons").innerHTML = loads
       .map((p, i) => `<tr><td><input type="number" step="5" data-cn="${i}" data-k="sigma_kpa" value="${p.sigma_kpa}" /></td><td><input type="number" step="0.01" data-cn="${i}" data-k="e" value="${p.e}" /></td></tr>`)
@@ -364,6 +370,7 @@ window.GeoLabApp = (() => {
     if (el("inMatDesc")) s.material_desc = el("inMatDesc").value || "";
     s.wn_pct = Number(el("inWn").value) || 0;
     s.gs = Number(el("inGs").value) || 2.67;
+    if (el("inGammaNat")) s.gamma_nat_kn_m3 = Number(el("inGammaNat").value) || 0;
     s.pl_values = el("inPlList").value.split(",").map((x) => Number(x.trim())).filter((n) => !Number.isNaN(n) && n > 0);
     if (!s.consolidation) s.consolidation = { loads: [], unloads: [] };
     s.consolidation.sigma_v0_kpa = Number(el("inSigV0").value) || 75;
@@ -374,6 +381,7 @@ window.GeoLabApp = (() => {
     document.querySelectorAll("[data-pr]").forEach((inp) => { const o = s.proctor_points[Number(inp.dataset.pr)]; if (o) o[inp.dataset.k] = Number(inp.value); });
     document.querySelectorAll("[data-ds]").forEach((inp) => { const o = s.direct_shear[Number(inp.dataset.ds)]; if (o) o[inp.dataset.k] = Number(inp.value); });
     document.querySelectorAll("[data-tx]").forEach((inp) => { const o = s.triaxial_stages[Number(inp.dataset.tx)]; if (o) o[inp.dataset.k] = Number(inp.value); });
+    document.querySelectorAll("[data-ucs]").forEach((inp) => { const o = (s.ucs_points || [])[Number(inp.dataset.ucs)]; if (o) o[inp.dataset.k] = Number(inp.value); });
     document.querySelectorAll("[data-cn]").forEach((inp) => { const o = s.consolidation.loads[Number(inp.dataset.cn)]; if (o) o[inp.dataset.k] = Number(inp.value); });
   }
 
@@ -427,16 +435,31 @@ window.GeoLabApp = (() => {
     const r = state.res;
     if (!r) return;
     const cl = r.classification, att = cl.atterberg, pr = r.proctor, cbr = r.cbr, ds = r.direct_shear, tx = r.triaxial, con = r.consolidation;
+    const ucs = r.ucs || {}, ph = r.phases || {};
     const fg = tc();
 
     el("kUscs").textContent = cl.uscs;
     el("kAashto").textContent = cl.aashto;
     el("kAtt").textContent = `${att.ll_pct} / ${att.pl_pct} / ${att.pi_pct}`;
     el("kCbr").textContent = `${pr.gamma_d_max_kn_m3} · CBR ${cbr.cbr_95_pct}%`;
-    el("kShear").textContent = `${ds.c_kpa} kPa · ${ds.phi_deg}°`;
+    el("kShear").textContent = ucs.has_data ? `qu ${ucs.qu_kpa} · c' ${ds.c_kpa}` : `${ds.c_kpa} kPa · ${ds.phi_deg}°`;
     el("kCons").textContent = `${con.cc} · OCR ${con.ocr}`;
 
     el("clSummaryNote").innerHTML = `<strong>${cl.uscs} — ${cl.uscs_name}</strong> · Grava ${cl.gravel_pct}% · Arena ${cl.sand_pct}% · Finos ${cl.fines_pct}% · ${cl.subgrade_rating}`;
+    if (el("phaseMiniBox")) el("phaseMiniBox").textContent = `γd=${ph.gamma_d_kn_m3 ?? "-"} · e0=${ph.void_ratio_e ?? "-"} · Sr=${ph.saturation_sr_pct ?? "-"}%`;
+    if (el("phasePills")) {
+      el("phasePills").innerHTML = `
+        <span class="phase-pill">γ<sub>nat</sub> = ${ph.gamma_nat_kn_m3 ?? "-"} kN/m³</span>
+        <span class="phase-pill">γ<sub>d</sub> = ${ph.gamma_d_kn_m3 ?? "-"} kN/m³</span>
+        <span class="phase-pill">e<sub>0</sub> = ${ph.void_ratio_e ?? "-"}</span>
+        <span class="phase-pill">n = ${ph.porosity_n_pct ?? "-"}%</span>
+        <span class="phase-pill">S<sub>r</sub> = ${ph.saturation_sr_pct ?? "-"}%</span>`;
+    }
+    if (el("ucsNote")) {
+      el("ucsNote").innerHTML = ucs.has_data
+        ? `<strong>q<sub>u</sub> = ${ucs.qu_kpa} kPa</strong> · <strong>S<sub>u</sub> = ${ucs.su_kpa} kPa</strong> · ε<sub>falla</sub> = ${ucs.eps_fail_pct}% · <strong>E<sub>50</sub> = ${ucs.e50_mpa} MPa</strong> (${ucs.consistency})`
+        : `Sin puntos UCS cargados (suelo granular o no ensayado). Pulsa "+ Punto" para ingresar curva esfuerzo-deformación.`;
+    }
     el("lblDvals").textContent = `D60=${cl.d60_mm ?? "-"} · D30=${cl.d30_mm ?? "-"} · D10=${cl.d10_mm ?? "-"} · Cu=${cl.cu ?? "-"} · Cc=${cl.cc ?? "-"}`;
 
     el("tblCbr").innerHTML = (cbr.specimens || [])
@@ -532,6 +555,20 @@ window.GeoLabApp = (() => {
       });
     }
     renderMohrSvg(tx);
+    const chUcs = chartOf("ucs", "chUcs");
+    if (chUcs) {
+      const upts = (ucs.points || []).map((p) => [p.strain_pct, p.stress_kpa]);
+      chUcs.setOption({
+        textStyle: { color: fg }, tooltip: { trigger: "axis" }, grid: { left: 56, right: 20, top: 24, bottom: 40 },
+        xAxis: axisCfg("Deformación Axial ε (%)", { type: "value", min: 0 }),
+        yAxis: axisCfg("Esfuerzo Axial σ (kPa)", { type: "value", min: 0, nameGap: 40 }),
+        series: [{
+          name: "σ (kPa)", type: "line", smooth: 0.25, symbolSize: 8, data: upts,
+          itemStyle: { color: "#0f766e" }, areaStyle: { color: "rgba(15,118,110,0.12)" },
+          markPoint: ucs.has_data ? { data: [{ name: "qu", coord: [ucs.eps_fail_pct, ucs.qu_kpa], value: `qu=${ucs.qu_kpa}` }] } : undefined,
+        }],
+      });
+    }
     const chCon = chartOf("con", "chCons");
     if (chCon) {
       chCon.setOption({
@@ -613,6 +650,24 @@ window.GeoLabApp = (() => {
     window.location.href = `/api/samples/${state.sid}/export/${fmt}?template=${tpl}`;
   }
 
+  async function downloadSummary(fmt) {
+    window.location.href = `/api/samples/export/summary-${fmt}`;
+  }
+
+  async function openPdfPreview(kind = "single") {
+    const box = el("labPdfPreviewBox");
+    const frame = el("labPdfPreviewFrame");
+    if (!box || !frame) return;
+    await saveLabConfig(true);
+    box.style.display = "block";
+    if (kind === "summary") {
+      frame.src = `/api/samples/export/summary-pdf?inline=1&_ts=${Date.now()}`;
+    } else if (state.sid) {
+      const tpl = encodeURIComponent(state.reportCfg?.template_style || "iso_17025");
+      frame.src = `/api/samples/${state.sid}/export/pdf?template=${tpl}&inline=1&_ts=${Date.now()}`;
+    }
+  }
+
   function _wireImgUpload(inpId, key) {
     const inp = el(inpId);
     if (!inp) return;
@@ -632,6 +687,44 @@ window.GeoLabApp = (() => {
 
   async function init() {
     document.querySelectorAll(".tab-btn").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
+    // Menú desplegable por clic (estándar escritorio)
+    document.querySelectorAll(".menu-btn").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const grp = btn.closest(".menu-group");
+        const wasOpen = grp.classList.contains("open");
+        document.querySelectorAll(".menu-group.open").forEach((g) => g.classList.remove("open"));
+        if (!wasOpen) grp.classList.add("open");
+      };
+    });
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".menu-group.open").forEach((g) => g.classList.remove("open"));
+    });
+    document.querySelectorAll(".menu-dropdown button").forEach((b) => {
+      b.addEventListener("click", () => document.querySelectorAll(".menu-group.open").forEach((g) => g.classList.remove("open")));
+    });
+
+    // Atajos de teclado globales (Ctrl+S, F5, Ctrl+P, Alt+1..6)
+    document.addEventListener("keydown", async (e) => {
+      if (e.key === "F5") {
+        e.preventDefault();
+        await runAnalyze();
+        toast("Todos los ensayos recalculados.");
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        const active = document.querySelector(".tab-pane.active")?.id;
+        if (active === "t5") await saveLabConfig(false);
+        else if (active === "t6") await saveLabOrder(false);
+        else { await runAnalyze(); toast("Muestra guardada y recalculada."); }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        download("pdf");
+      } else if (e.altKey && e.key >= "1" && e.key <= "6") {
+        e.preventDefault();
+        switchTab(`t${e.key}`);
+      }
+    });
+
     document.querySelectorAll("[data-preset]").forEach((b) => (b.onclick = () => loadPreset(b.dataset.preset)));
     el("selPreset").onchange = (e) => { if (e.target.value) { loadPreset(e.target.value); e.target.value = ""; } };
     el("selSample").onchange = () => loadSample(Number(el("selSample").value));
@@ -646,6 +739,19 @@ window.GeoLabApp = (() => {
     el("btnAddSieve").onclick = () => { collectInputs(); state.sample.sieves.push({ label: "Tamiz", mm: 0.25, pct_pass: 50 }); fillTables(); };
     el("btnAddProctor").onclick = () => { collectInputs(); state.sample.proctor_points.push({ w_pct: 15, gamma_d_kn_m3: 17.5 }); fillTables(); };
     el("btnAddDs").onclick = () => { collectInputs(); state.sample.direct_shear.push({ sigma_n_kpa: 300, tau_peak_kpa: 115 }); fillTables(); };
+    if (el("btnAddUcs")) {
+      el("btnAddUcs").onclick = () => {
+        collectInputs();
+        state.sample.ucs_points = state.sample.ucs_points || [];
+        const lastE = state.sample.ucs_points.length ? state.sample.ucs_points[state.sample.ucs_points.length - 1].strain_pct : 0;
+        state.sample.ucs_points.push({ strain_pct: Number((lastE + 1.0).toFixed(1)), stress_kpa: 50.0 });
+        fillTables();
+      };
+    }
+    if (el("btnTogglePdfPreview")) el("btnTogglePdfPreview").onclick = () => openPdfPreview("single");
+    if (el("btnPrevSinglePdf")) el("btnPrevSinglePdf").onclick = () => openPdfPreview("single");
+    if (el("btnPrevSummaryPdf")) el("btnPrevSummaryPdf").onclick = () => openPdfPreview("summary");
+    if (el("btnHidePdfPreview")) el("btnHidePdfPreview").onclick = () => { el("labPdfPreviewBox").style.display = "none"; };
     ["inSetH", "inSetDsig", "selSetDrain"].forEach((id) => {
       if (el(id)) el(id).addEventListener("input", () => { if (state.res && state.res.consolidation) updateSettlement1D(state.res.consolidation); });
       if (el(id)) el(id).addEventListener("change", () => { if (state.res && state.res.consolidation) updateSettlement1D(state.res.consolidation); });
@@ -744,6 +850,8 @@ window.GeoLabApp = (() => {
       if (dPr && state.sample.proctor_points.length > 3) { collectInputs(); state.sample.proctor_points.splice(Number(dPr.dataset.delPr), 1); fillTables(); }
       const dDs = e.target.closest("[data-del-ds]");
       if (dDs && state.sample.direct_shear.length > 2) { collectInputs(); state.sample.direct_shear.splice(Number(dDs.dataset.delDs), 1); fillTables(); }
+      const dUc = e.target.closest("[data-del-ucs]");
+      if (dUc && (state.sample.ucs_points || []).length > 0) { collectInputs(); state.sample.ucs_points.splice(Number(dUc.dataset.delUcs), 1); fillTables(); }
     });
 
     const qp = new URLSearchParams(window.location.search);
@@ -761,5 +869,5 @@ window.GeoLabApp = (() => {
   }
 
   document.addEventListener("DOMContentLoaded", init);
-  return { download, runAnalyze };
+  return { download, downloadSummary, openPdfPreview, runAnalyze };
 })();
